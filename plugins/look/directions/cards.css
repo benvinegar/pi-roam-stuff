@@ -1,0 +1,129 @@
+/* Cards: every pane is a rounded sheet on a tinted desk, tabs are pills. Values are light-dark(light, dark).
+ * `html:root:root` outranks Pi's own light and dark blocks. The `data-*` markers are Pi's own, but undocumented. */
+html:root:root {
+	--cards-desk: light-dark(oklch(93.8% 0.009 262), oklch(16.8% 0.009 265));
+	--cards-gap: 0.5rem;
+	--cards-lift:
+		0 0 0 1px light-dark(oklch(30% 0.03 260 / 0.05), oklch(97% 0 0 / 0.06)), 0 1px 2px
+		light-dark(oklch(30% 0.03 260 / 0.06), rgb(0 0 0 / 0.3)), 0 6px 20px -6px
+		light-dark(oklch(30% 0.03 260 / 0.14), rgb(0 0 0 / 0.45));
+
+	--semantic-color-background-canvas: light-dark(oklch(99.8% 0 0), oklch(24% 0.01 265));
+	--semantic-color-background-surface: light-dark(oklch(97.4% 0.004 262), oklch(21% 0.01 265));
+	--semantic-color-background-fill-secondary: light-dark(oklch(96% 0.006 262), oklch(29.5% 0.013 265));
+	--semantic-color-background-fill-secondary-hover: light-dark(oklch(94% 0.008 262), oklch(32.5% 0.014 265));
+	--semantic-color-background-fill-secondary-active: light-dark(oklch(91.8% 0.01 262), oklch(36% 0.015 265));
+	--semantic-color-background-fill-ghost-neutral-hover: light-dark(oklch(30% 0.04 262 / 0.07), oklch(92% 0.02 262 / 0.08));
+	--semantic-color-background-fill-ghost-neutral-active: light-dark(oklch(30% 0.04 262 / 0.12), oklch(92% 0.02 262 / 0.14));
+
+	/* Darker than Pi's in light, so the smallest text on the desk keeps 4.5:1. */
+	--semantic-color-text-secondary: light-dark(oklch(42% 0.014 262), oklch(77% 0.008 265));
+
+	/* Not above 6px: Pi's checkboxes use it, and at 8px they turn into circles. */
+	--semantic-dimension-radius-small: 0.375rem;
+	--semantic-dimension-radius-medium: 0.75rem;
+	--semantic-dimension-radius-large: 1.125rem;
+
+	--semantic-shadow-popup:
+		0 0 0 1px light-dark(oklch(30% 0.03 260 / 0.06), oklch(97% 0 0 / 0.1)), 0 16px 48px -8px
+		light-dark(oklch(30% 0.03 260 / 0.26), rgb(0 0 0 / 0.65));
+}
+
+@media not (prefers-contrast: more) {
+	html:root:root {
+		--semantic-color-border-secondary: light-dark(oklch(30% 0.03 260 / 0.1), oklch(97.31% 0 0 / 0.1));
+		--semantic-color-border-edge: light-dark(oklch(30% 0.03 260 / 0.2), oklch(97.31% 0 0 / 0.2));
+	}
+}
+
+/* The desk: the coding app's floor and sidebar, the row of tabs, the home page. */
+html [data-coding-app="desktop"],
+html [data-frame="app"]:has([data-home-app]) {
+	background: var(--cards-desk);
+}
+
+html [data-coding-sidebar],
+html [data-top-bar="desktop"]:has(+ main [data-home-app]) {
+	--semantic-color-background-canvas: var(--cards-desk);
+	border-color: transparent;
+}
+
+html [data-coding-app] [data-coding-rail-foot],
+html [data-coding-app] main [data-coding-title-row] {
+	border-color: transparent;
+}
+
+html [data-coding-splitter]:not(:hover, :focus-visible),
+html [data-pane-divider]:not(:hover, :focus-visible) {
+	background: transparent;
+}
+
+/* The sheets: a pane's body, and a page under the title row. */
+html [data-coding-app="desktop"] [data-pane-body],
+html [data-coding-app="desktop"] main [data-coding-title-row] + * {
+	background: var(--semantic-color-background-canvas);
+	border-radius: var(--semantic-dimension-radius-large);
+	box-shadow: var(--cards-lift);
+	margin-block-end: var(--cards-gap);
+	margin-inline: 0 var(--cards-gap);
+	overflow: clip;
+}
+
+html [data-coding-app="desktop"] main [data-coding-title-row] + * {
+	overflow-y: auto;
+}
+
+/* Tabs as pills on the desk. */
+html [data-coding-app="desktop"] [data-pane-tabs] {
+	--tab-edge: transparent;
+	background: transparent;
+}
+
+html [data-pane-tabs] [data-pane-tab] {
+	block-size: calc(var(--tab-height) - 0.5rem);
+	border-radius: var(--semantic-dimension-radius-full);
+	margin-block: 0.25rem;
+}
+
+html [data-pane-tabs] [data-pane-tab]::before {
+	border: 0;
+}
+
+html [data-pane-tabs] [data-pane-tab][data-active] {
+	box-shadow: var(--cards-lift);
+}
+
+/* With more than one pane, the one with the keyboard has a blue pill. */
+html [data-pane-layout]:has([data-pane-divider]) [data-pane-tabs][data-focused] [data-pane-tab][data-active] {
+	--semantic-color-text-primary: oklch(98% 0.005 240);
+	--semantic-color-icon-primary: oklch(98% 0.005 240);
+	--semantic-color-focus-ring: oklch(98% 0.005 240);
+	--semantic-color-focus-halo: oklch(98% 0.005 240 / 0.8);
+	--semantic-color-background-fill-ghost-neutral-hover: oklch(98% 0 0 / 0.18);
+	--semantic-color-background-fill-ghost-neutral-active: oklch(98% 0 0 / 0.28);
+	background: var(--semantic-color-background-fill-primary);
+	color: var(--semantic-color-text-primary);
+}
+
+html [data-pane-tabs] [role="tablist"] {
+	gap: 0.25rem;
+	padding-inline: 1px;
+}
+
+html [data-composer-field] {
+	--composer-radius: 1rem;
+}
+
+html :is([data-code-snippet], [data-transcript-user]) {
+	--semantic-dimension-radius-small: 0.875rem;
+}
+
+/* On the home page's desk, small tiles are paper too. */
+html [data-home-app] {
+	--semantic-color-background-fill-secondary: var(--semantic-color-background-canvas);
+}
+
+html [data-app-tile] {
+	border-color: transparent;
+	box-shadow: var(--cards-lift);
+}

@@ -1,0 +1,117 @@
+/* Ink: a deep blue frame (sidebar, tab row, top bar) around a plain page, also in the light theme. Values are light-dark(light, dark).
+ * `html:root:root` outranks Pi's own light and dark blocks. The `data-*` markers are Pi's own, but undocumented. */
+html:root:root {
+	--ink-frame: light-dark(oklch(31% 0.062 264), oklch(21.5% 0.05 266));
+	--ink-text: oklch(95.5% 0.012 262);
+	--ink-soft: oklch(85% 0.03 262);
+
+	--semantic-color-background-canvas: light-dark(oklch(99.6% 0.001 262), oklch(18.2% 0.012 266));
+	--semantic-color-background-surface: light-dark(oklch(97% 0.006 262), oklch(16.5% 0.012 266));
+	--semantic-color-background-fill-secondary: light-dark(oklch(95.6% 0.013 262), oklch(25.5% 0.03 266));
+	--semantic-color-background-fill-secondary-hover: light-dark(oklch(93.4% 0.018 262), oklch(28.5% 0.034 266));
+	--semantic-color-background-fill-secondary-active: light-dark(oklch(91% 0.024 262), oklch(32% 0.038 266));
+
+	--semantic-color-text-secondary: light-dark(oklch(44% 0.02 262), oklch(76% 0.015 262));
+
+	--semantic-dimension-radius-small: 0.25rem;
+	--semantic-dimension-radius-medium: 0.5rem;
+	--semantic-dimension-radius-large: 0.75rem;
+
+	--semantic-shadow-popup:
+		0 0 0 1px light-dark(oklch(30% 0.06 264 / 0.1), oklch(90% 0.03 262 / 0.14)), 0 14px 40px -8px
+		light-dark(oklch(25% 0.08 264 / 0.35), rgb(0 0 0 / 0.7));
+}
+
+@media not (prefers-contrast: more) {
+	html:root:root {
+		--semantic-color-border-secondary: light-dark(oklch(30% 0.06 264 / 0.11), oklch(90% 0.03 262 / 0.11));
+		--semantic-color-border-edge: light-dark(oklch(30% 0.06 264 / 0.24), oklch(90% 0.03 262 / 0.24));
+	}
+}
+
+/* The frame: its parts take light text in both themes. Icon tokens are named again, since Pi resolves them at the root. */
+html [data-coding-sidebar],
+html [data-pane-tabs],
+html [data-title-bar]:not([data-top-bar="row"]),
+html [data-frame="app"]:has([data-coding-app="desktop"]) [data-title-bar] {
+	--semantic-color-background-fill-ghost-neutral-hover: oklch(90% 0.04 262 / 0.1);
+	--semantic-color-background-fill-ghost-neutral-active: oklch(90% 0.04 262 / 0.2);
+	--semantic-color-background-fill-ghost-hover: oklch(90% 0.04 262 / 0.1);
+	--semantic-color-background-fill-ghost-active: oklch(90% 0.04 262 / 0.2);
+	--semantic-color-text-primary: var(--ink-text);
+	--semantic-color-text-secondary: var(--ink-soft);
+	--semantic-color-text-link: var(--ink-text);
+	--semantic-color-text-information: var(--ink-text);
+	--semantic-color-icon-primary: var(--ink-text);
+	--semantic-color-icon-secondary: var(--ink-soft);
+	--semantic-color-icon-link: var(--ink-text);
+	--semantic-color-focus-ring: oklch(78% 0.11 240);
+	--semantic-color-focus-halo: oklch(78% 0.11 240 / 0.6);
+	color: var(--ink-text);
+}
+
+html [data-coding-sidebar],
+html [data-title-bar]:not([data-top-bar="row"]) {
+	--semantic-color-background-canvas: var(--ink-frame);
+	background: var(--ink-frame);
+	border-color: transparent;
+}
+
+html [data-coding-app] [data-coding-rail-foot],
+html [data-coding-app] main [data-coding-title-row] {
+	border-color: transparent;
+}
+
+html [data-coding-app="desktop"] main [data-coding-title-row] {
+	background: var(--ink-frame);
+}
+
+/* With the sidebar folded the tabs move down and leave the title's row to the frame. */
+html [data-coding-app="desktop"] [data-pane-layout] [data-title-row="down"] {
+	background: linear-gradient(var(--ink-frame), var(--ink-frame)) top / 100% var(--title-row-block-size, 0px) no-repeat;
+}
+
+/* The person's initial in the bar. */
+html [data-title-bar] [data-person-initial] {
+	--semantic-color-background-fill-secondary: oklch(90% 0.04 262 / 0.2);
+	background: oklch(90% 0.04 262 / 0.2);
+}
+
+html [data-coding-splitter]:not(:hover, :focus-visible) {
+	background: transparent;
+}
+
+/* The tab in use is a piece of the page, with a bright line on top; in panes without the keyboard it is dimmed. */
+html [data-pane-tabs] {
+	--tab-edge: transparent;
+	--semantic-color-background-fill-selected: oklch(68% 0.13 240);
+	background: var(--ink-frame);
+}
+
+html [data-pane-tabs] [data-pane-tab][data-active] {
+	--semantic-color-text-primary: light-dark(oklch(22% 0.03 264), oklch(95.5% 0.012 262));
+	--semantic-color-text-secondary: light-dark(oklch(44% 0.02 262), oklch(76% 0.015 262));
+	--semantic-color-icon-primary: var(--semantic-color-text-primary);
+	--semantic-color-icon-secondary: var(--semantic-color-text-secondary);
+	--semantic-color-focus-ring: light-dark(oklch(52% 0.13 250), oklch(78% 0.11 240));
+	--semantic-color-focus-halo: light-dark(oklch(52% 0.13 250 / 0.6), oklch(78% 0.11 240 / 0.6));
+	--semantic-color-background-fill-ghost-neutral-hover: light-dark(oklch(30% 0.06 264 / 0.09), oklch(90% 0.04 262 / 0.1));
+	--semantic-color-background-fill-ghost-neutral-active: light-dark(oklch(30% 0.06 264 / 0.16), oklch(90% 0.04 262 / 0.2));
+}
+
+html [data-pane-tabs][data-focused] [data-pane-tab][data-active]::before {
+	border-block-start-width: 2px;
+}
+
+html [data-pane-tabs]:not([data-focused]) [data-pane-tab][data-active] {
+	--semantic-color-text-secondary: light-dark(oklch(36% 0.04 264), oklch(80% 0.02 262));
+	background: light-dark(oklch(84% 0.03 262), oklch(28% 0.045 266));
+}
+
+html :is([data-code-snippet], [data-transcript-user]) {
+	--semantic-dimension-radius-small: 0.5rem;
+}
+
+html [data-composer-field] {
+	--composer-radius: 0.5rem;
+}
