@@ -253,3 +253,172 @@
 	gap: var(--semantic-dimension-space-gap-small);
 	padding-inline: var(--semantic-dimension-space-padding-small);
 }
+
+.badge {
+	display: inline-grid;
+	min-inline-size: 1.25rem;
+	block-size: 1.25rem;
+	margin-inline-start: var(--semantic-dimension-space-gap-x-small);
+	border-radius: var(--semantic-dimension-radius-full);
+	background: var(--semantic-color-text-warning);
+	color: var(--semantic-color-background-canvas);
+	font: var(--semantic-typography-ui-tertiary);
+	place-items: center;
+}
+
+.instructions {
+	field-sizing: content;
+	max-block-size: 16rem;
+}
+
+.dropZone {
+	display: grid;
+	min-block-size: calc(var(--semantic-dimension-size-large) * 1.5);
+	padding: var(--semantic-dimension-space-padding-small);
+	border: var(--semantic-dimension-border-width-default) dashed var(--semantic-color-border-primary);
+	border-radius: var(--semantic-dimension-radius-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	text-align: center;
+	place-items: center;
+}
+
+.dropZone[data-over] {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.filesHead {
+	display: flex;
+	align-items: center;
+}
+
+.filesHead > :first-child {
+	flex: 1;
+}
+
+.columns {
+	display: flex;
+	justify-content: space-between;
+	border-block-end: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+}
+
+.sort {
+	min-block-size: var(--semantic-dimension-size-medium);
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	cursor: pointer;
+}
+
+.sort[aria-pressed="true"] {
+	color: var(--semantic-color-text-primary);
+}
+
+.items {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.item {
+	display: flex;
+	align-items: center;
+	border-radius: var(--semantic-dimension-radius-small);
+}
+
+.itemOpen {
+	display: grid;
+	flex: 1;
+	grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+	align-items: center;
+	column-gap: var(--semantic-dimension-space-gap-small);
+	min-inline-size: 0;
+	padding: var(--semantic-dimension-space-padding-x-small) 0;
+	border: 0;
+	background: transparent;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+	cursor: pointer;
+}
+
+.itemOpen:disabled {
+	color: var(--semantic-color-text-secondary);
+	cursor: default;
+}
+
+.itemOpen:focus-visible,
+.sort:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+}
+
+.thumbnail {
+	display: grid;
+	grid-row: 1 / 3;
+	overflow: hidden;
+	inline-size: 2.25rem;
+	block-size: 2.25rem;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-icon-secondary);
+	place-items: center;
+}
+
+.picture {
+	inline-size: 100%;
+	block-size: 100%;
+}
+
+.picture[hidden] {
+	display: none;
+}
+
+.itemName,
+.itemAbout {
+	grid-column: 2;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.itemAbout,
+.itemTime {
+	color: var(--semantic-color-text-secondary);
+}
+
+.itemTime {
+	grid-row: 1 / 3;
+	grid-column: 3;
+	padding-inline: var(--semantic-dimension-space-gap-x-small);
+}
+
+.itemActions {
+	display: flex;
+	flex: none;
+}
+
+/* A pointer sees a row's actions in its time's place, on that row; the keyboard's focus too. A finger always does. */
+@media (hover: hover) {
+	.item {
+		position: relative;
+	}
+
+	.itemActions {
+		position: absolute;
+		inset-inline-end: 0;
+	}
+
+	.item:hover {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
+
+	.item:not(:hover, :focus-within) .itemActions {
+		opacity: 0;
+	}
+
+	.item:is(:hover, :focus-within) .itemTime {
+		visibility: hidden;
+	}
+}

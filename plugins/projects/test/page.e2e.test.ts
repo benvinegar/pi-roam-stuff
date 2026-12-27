@@ -62,7 +62,7 @@ it("runs a project from its first message to a resolved thread", async () => {
 					code: 'const task = "Send comments to the agent."; let name = "It waited"; try { await tools.pi__subagents__tools__spawn({ name, task, once: true }); } catch (error) { if (String(error).includes("never waits")) name = "Export comments"; } return await tools.pi__subagents__tools__spawn({ name, task });',
 				}),
 				callAnswer("codemode", {
-					code: 'await tools.benv__projects__project__note({ line: "The export works" }); return await tools.pi__things__workspace__ask({ question: "Should resolved comments be sent too?", choices: ["Yes", "No"] });',
+					code: 'const here = (await tools.bash({ command: "mkdir -p films outside && echo one > notes.md && echo two > films/cut.txt && pwd" })).output.trim(); await tools.benv__projects__project__add_files({ paths: [here + "/films/cut.txt"] }); await tools.pi__markdown_documents__document__make({ name: "Film studio", markdown: "# Films" }); await tools.benv__projects__project__note({ line: "The export works" }); return await tools.pi__things__workspace__ask({ question: "Should resolved comments be sent too?", choices: ["Yes", "No"] });',
 				}),
 				"The export works. I need one decision.",
 				"I started a thread for the export.",
@@ -98,17 +98,60 @@ it("runs a project from its first message to a resolved thread", async () => {
 	// The project shows once: the tree below leaves out what the section lists.
 	await browser.wait("document.querySelector('[data-coding-places] [data-coding-item]') !== null");
 	await browser.wait("!document.querySelector('[data-coding-places] [data-coding-item]').checkVisibility()");
-	// The goal is the project's: typed in Context, there again after a reload.
-	await browser.click('[data-projects-panel] [aria-pressed="false"]');
-	await browser.settled("[data-projects-goal]");
-	await browser.type("[data-projects-goal]", "Ship inline comments");
-	await browser.click('[data-projects-panel] [aria-pressed="false"]');
-	await browser.settled("[data-projects-thread]");
-	await browser.reload();
-	await browser.settled("[data-projects-thread]");
-	await browser.click('[data-projects-panel] [aria-pressed="false"]');
-	await browser.wait("document.querySelector('[data-projects-goal]')?.value === 'Ship inline comments'");
+	// Context: the instructions, there again after a reload; the project's folder, what an agent added and made.
+	const toContext = async () => {
+		await browser.click('[data-projects-panel] [aria-pressed="false"]');
+		await browser.settled("[data-projects-instructions]");
+	};
+	const listed = (name: string, list = "files") =>
+		`[...document.querySelectorAll('[data-projects-${list}] [data-projects-item]')].some((e) => e.textContent.includes(${JSON.stringify(name)}))`;
+	await toContext();
+	for (const name of ["films", "notes.md", "cut.txt", "Film studio"]) await browser.wait(listed(name));
+	await browser.type("[data-projects-instructions]", "Ship inline comments");
+	// Saved by itself once the typing stops, the focus still in the field.
+	await browser.evaluate("new Promise((done) => setTimeout(done, 1500))");
+	// A picture uploaded through the + menu's input gets a thumbnail.
+	await browser.evaluate(`(async () => {
+		const canvas = Object.assign(document.createElement("canvas"), { width: 300, height: 200 });
+		const pen = canvas.getContext("2d");
+		pen.fillStyle = "#4a90b8"; pen.fillRect(0, 0, 300, 200);
+		pen.fillStyle = "#e8b04a"; pen.fillRect(100, 50, 100, 100);
+		const blob = await new Promise((done) => canvas.toBlob(done));
+		const data = new DataTransfer();
+		data.items.add(new File([blob], "comparison.png", { type: "image/png" }));
+		const input = document.querySelector("[data-projects-upload]");
+		input.files = data.files;
+		input.dispatchEvent(new Event("change", { bubbles: true }));
+	})()`);
+	await browser.wait(listed("comparison.png"));
+	await browser.wait("document.querySelector('[data-projects-thumbnail=\"drawn\"]') !== null");
+	// Pinned by its button, and by a drag onto the zone.
+	await browser.evaluate(
+		"[...document.querySelectorAll('[data-projects-pin=\"all\"]')].find((e) => e.getAttribute('aria-label') === 'Pin notes.md').click()",
+	);
+	await browser.wait(listed("notes.md", "pinned"));
+	await browser.evaluate(`(() => {
+		const data = new DataTransfer();
+		const row = [...document.querySelectorAll("[data-projects-files] [data-projects-item]")].find((e) => e.textContent.includes("Film studio"));
+		row.dispatchEvent(new DragEvent("dragstart", { bubbles: true, dataTransfer: data }));
+		document.querySelector("[data-projects-drop]").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: data }));
+	})()`);
+	await browser.wait(listed("Film studio", "pinned"));
 	await shot("6-context");
+	await browser.reload();
+	await browser.settled("[data-projects-instructions]");
+	await browser.wait("document.querySelector('[data-projects-instructions]').value === 'Ship inline comments'");
+	await browser.wait(listed("comparison.png"));
+	await browser.wait(listed("notes.md", "pinned"));
+	// Taken off the project again; what is in the folder has no such button.
+	await browser.evaluate(
+		"document.querySelector('[data-projects-files] [aria-label$=\"comparison.png from the project\"]').click()",
+	);
+	await browser.wait(`!${listed("comparison.png")}`);
+	assert.equal(
+		await browser.evaluate("document.querySelector('[aria-label=\"Remove notes.md from the project\"]')"),
+		null,
+	);
 	await browser.click('[data-projects-panel] [aria-pressed="false"]');
 	await browser.settled("[data-projects-thread]");
 	// Resolved from the thread itself: it leaves the open groups and the question stops marking the project.

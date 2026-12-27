@@ -13,7 +13,12 @@ orchestrator, which splits the work into threads. The threads are the session's 
   - **Artifacts**: the documents, widgets and boards made in the session.
   - **Threads**, grouped as Needs you, Failed, Working, Idle and Resolved. Press one to read it and reply in it.
     **Resolve** puts a thread away, and Reopen brings it back.
-  - **Context**: the project's goal, which the orchestrator and all threads see, and the folder it works in.
+- **Context**, the panel's other tab:
+  - **Instructions** the orchestrator and all threads follow.
+  - **Pinned** files and artifacts, which they are told to read first. Drag a row or a file from your computer there, or
+    press a row's pin.
+  - **All files**: the project's folder, artifacts, files agents added, and what you add with **+** or by dropping it.
+    A folder Pi made for the project lists its files; any other folder, such as a repository, is one row.
 - **Instructions for the agents.** The orchestrator is told to give work to threads and stay free to talk, and calls
   that would make it wait for a thread are refused. Threads are
   told to keep their line in the list current and to ask you when only you can decide.
@@ -22,12 +27,14 @@ To turn an existing session into a project, open **Threads** from its **+** menu
 
 ## For agents
 
-`benv__projects__project__note({ line })` sets the line the calling thread shows in the list. It exists only in a
-project's session.
+`benv__projects__project__note({ line })` sets the line the calling thread shows in the list, and
+`benv__projects__project__add_files({ paths })` puts files into Context. Both exist only in a project's session.
 
 ## Good to know
 
 - Threads share their session's worker and budget.
+- Adding a file doesn't copy it. Removing it from the project leaves the file where it is.
+- An artifact shows when it was created: Pi doesn't say when one was last edited.
 - This is separate from Pi's own projects, which are folders that sessions start in.
 - The sidebar has no way for a plugin to leave a row out of its tree, so a listed project's second row is hidden with a
   style rule on Pi Roam's own markers. If a later version changes them, projects show twice until this is updated.

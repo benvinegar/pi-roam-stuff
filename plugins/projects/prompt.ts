@@ -8,6 +8,7 @@ export type ToolNames = {
 	readonly stop: string;
 	readonly ask: string;
 	readonly note: string;
+	readonly addFiles: string;
 };
 
 /** Why an orchestrator's call that would wait for a thread is refused, and what to do instead. */
@@ -21,14 +22,34 @@ export function waitsForThread(name: string, args: Readonly<Record<string, unkno
 	return (name === names.spawn || name === names.send) && (args.wait === true || args.once === true);
 }
 
+/** What a person gave the project, as the prompt lists it: each file its path, each pin its words. */
+export type ProjectContext = {
+	readonly instructions: string;
+	readonly pins: readonly string[];
+	readonly files: readonly string[];
+};
+
+/** How many of the files the prompt lists, the newest: the rest are a person's to find in the panel. */
+const FILES_LISTED = 40;
+
 /** The section of a project's prompt for its orchestrator or one of its threads. */
-export function projectPrompt(role: "orchestrator" | "thread", goal: string, names: ToolNames): string {
+export function projectPrompt(role: "orchestrator" | "thread", context: ProjectContext, names: ToolNames): string {
 	const lines = role === "orchestrator" ? orchestrator(names) : thread(names);
-	if (goal.trim() !== "") lines.push("", "The project's goal, as a person wrote it:", goal.trim());
+	const { instructions, pins, files } = context;
+	if (instructions.trim() !== "")
+		lines.push("", "The project's instructions, as a person wrote them:", instructions.trim());
+	if (pins.length > 0)
+		lines.push("", "Pinned in the project. Read what bears on your work before you start:", ...listed(pins));
+	if (files.length > 0)
+		lines.push("", "Also added to the project, newest last:", ...listed(files.slice(-FILES_LISTED)));
 	return lines.join("\n");
 }
 
-function orchestrator({ spawn, send, stop, ask }: ToolNames): string[] {
+function listed(lines: readonly string[]): string[] {
+	return lines.map((line) => `- ${line}`);
+}
+
+function orchestrator({ spawn, send, stop, ask, addFiles }: ToolNames): string[] {
 	return [
 		"This session is a project and you are its orchestrator. The person talks to you; threads do the work.",
 		"A thread is a subagent. The person sees all threads in a panel beside this conversation and can open one and reply in it.",
@@ -41,16 +62,17 @@ function orchestrator({ spawn, send, stop, ask }: ToolNames): string[] {
 		"- When a thread reports, tell the person what changed and what it means for the project, in a few sentences. Do not repeat the report. Check claims that matter before you pass them on.",
 		`- Once a thread's work is finished and nothing is open, resolve it with ${stop} and \`archive: true\`. The person can still read it.`,
 		`- When you need a person's decision, use ${ask}. Threads ask their own questions the same way.`,
-		"- Documents, widgets and boards made in this session are listed for the person as the project's artifacts.",
+		`- Documents, widgets and boards made in this session are listed for the person as the project's artifacts. Add any other file they should have with ${addFiles}.`,
 	];
 }
 
-function thread({ ask, note }: ToolNames): string[] {
+function thread({ ask, note, addFiles }: ToolNames): string[] {
 	return [
 		"You are a thread of a project: you do one piece of its work, and the main agent orchestrates the rest. The person sees you in a list of threads and may write to you directly.",
 		`- Keep your line in that list current with ${note}: one short plain sentence saying where the work stands. Set it when you start, when the state changes in a way a person would care about, and when you finish.`,
 		`- When only a person can decide something, ask with ${ask} and end your turn. The thread is then marked "Needs you", and the answer comes back to you.`,
 		"- If a person writes to you, follow it, and say in your final answer what they asked for, so the orchestrator knows.",
-		"- Put results worth keeping in a document, widget or board in this session. Your final answer is your report: the outcome first, then what is still open.",
+		`- Put results worth keeping in a document, widget or board in this session. When you make a file the person will want to open or keep (an image, a video, an export, a report), add it to the project with ${addFiles}; leave out source code, logs and temporary files.`,
+		"- Your final answer is your report: the outcome first, then what is still open.",
 	];
 }

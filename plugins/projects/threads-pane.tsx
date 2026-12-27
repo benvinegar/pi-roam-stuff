@@ -2,7 +2,7 @@
 // conversation with its composer in the same place, or the project's context. The threads are the session's subagents,
 // read from its agent thing on the server: showing the list never wakes the session's worker.
 
-import { Button, IconButton, Text, TextArea } from "@earendil-works/elanor-react";
+import { Button, IconButton, Text } from "@earendil-works/elanor-react";
 import { checkValue, type SessionId } from "@earendil-works/pi-roam/v1";
 import { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { AgentConversation } from "@earendil-works/pi-roam/v1/sessions";
@@ -20,12 +20,10 @@ import {
 	useMessages,
 	useRegistry,
 	useThings,
-	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import { ThingPages } from "@earendil-works/pi-roam/v1/web/kit";
 import {
 	type SessionAgent,
-	SessionLocation,
 	SessionMark,
 	TimeAgo,
 	useFailureWords,
@@ -42,13 +40,14 @@ import {
 	useSessionSide,
 } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { GOAL_MAX } from "./contract.ts";
+import { ContextView } from "./context-view.tsx";
 import type { ThreadsSpot } from "./contract.web.ts";
 import { messages } from "./messages.ts";
-import { useMakeProject, useProject } from "./project-hold.ts";
+import { NotProject } from "./not-project.tsx";
+import { useProject } from "./project-hold.ts";
 import styles from "./projects.module.css";
 import { GROUPS, type Group, type Thread, threadGroups } from "./threads.ts";
-import { useWaiting } from "./waiting.ts";
+import { useWaiting, type Waiting } from "./waiting.ts";
 
 /** The panel's piece of the address: none, `context`, or `thread/<conversation>`, checked. */
 export const threadsRoute: RouteShape<ThreadsSpot> = {
@@ -63,7 +62,6 @@ export const threadsRoute: RouteShape<ThreadsSpot> = {
 
 const AGENT_READ = ["subagents", "archivedSubagents"] as const;
 const NOTES = ["notes"] as const;
-const GOAL = ["goal"] as const;
 const NO_NOTES = {};
 const NO_QUESTIONS: ReadonlyMap<string, string> = new Map();
 const NO_READ = [] as const;
@@ -91,6 +89,9 @@ function Panel({
 }: Omit<SidePartProps<ThreadsSpot>, "conversation"> & { readonly agent: Agent }) {
 	const { t } = useMessages(messages);
 	const spot = route.value;
+	const { waiting, failed } = useWaiting();
+	const open = agent.data.subagents.rows;
+	const needs = open.filter(({ conversation }) => waiting.get(session)?.has(conversation) === true).length;
 	if (spot?.kind === "thread")
 		return (
 			<ThreadView
@@ -112,6 +113,11 @@ function Panel({
 					onClick={() => route.replace(undefined)}
 				>
 					{t("threads")}
+					{needs === 0 ? null : (
+						<span aria-label={t("needsCount", needs)} className={styles.badge} role="img">
+							{needs}
+						</span>
+					)}
 				</Button>
 				<Button
 					aria-pressed={context}
@@ -123,12 +129,14 @@ function Panel({
 				</Button>
 			</div>
 			{context ? (
-				<ContextView session={session} />
+				<ContextView agent={agent} session={session} />
 			) : (
 				<ThreadList
 					agent={agent}
+					failed={failed}
 					onOpen={(conversation) => route.go({ kind: "thread", conversation })}
 					session={session}
+					waiting={waiting}
 				/>
 			)}
 		</div>
@@ -138,15 +146,18 @@ function Panel({
 function ThreadList({
 	session,
 	agent,
+	waiting,
+	failed,
 	onOpen,
 }: {
 	readonly session: SessionId;
 	readonly agent: Agent;
+	readonly waiting: Waiting;
+	readonly failed: boolean;
 	readonly onOpen: (conversation: ConversationKey) => void;
 }) {
 	const { t } = useMessages(messages);
 	const project = useProject(session, NOTES);
-	const { waiting, failed } = useWaiting();
 	const [query, setQuery] = useState("");
 	const [unfolded, setUnfolded] = useState(false);
 	const { subagents, archivedSubagents } = agent.data;
@@ -343,80 +354,6 @@ function ThreadView({
 					) : null}
 				</div>
 			</AttachDrop>
-		</div>
-	);
-}
-
-/** The project's goal and where it works. */
-function ContextView({ session }: { readonly session: SessionId }) {
-	const { t } = useMessages(messages);
-	const project = useProject(session, GOAL);
-	const held = project.kind === "ready" ? project.held : undefined;
-	const edit = held?.can.edit;
-	const action = useAction(held);
-	const [draft, setDraft] = useState<string>();
-	const goal = held?.data.goal ?? "";
-	const save = async () => {
-		if (edit === undefined || draft === undefined) return;
-		if (draft === goal && !action.pending) return setDraft(undefined);
-		const result = await action.overlap((ctx) => edit.setGoal({ goal: draft }, ctx));
-		if (result.kind === "done") setDraft((now) => (now === draft ? undefined : now));
-	};
-	return (
-		<div className={styles.context}>
-			{project.kind === "none" ? <NotProject session={session} /> : null}
-			{project.kind === "failed" ? <ErrorLine text={project.error} /> : null}
-			{held === undefined ? null : (
-				<section className={styles.field}>
-					<h3 className={styles.fieldTitle}>{t("goal")}</h3>
-					{edit === undefined ? (
-						<Text>{goal === "" ? t("noGoal") : goal}</Text>
-					) : (
-						<TextArea
-							aria-label={t("goal")}
-							data-projects-goal=""
-							maxLength={GOAL_MAX}
-							onBlur={() => void save()}
-							onChange={(event) => setDraft(event.currentTarget.value)}
-							rows={6}
-							value={draft ?? goal}
-						/>
-					)}
-					<Text className={styles.hint}>{t("goalHint")}</Text>
-					<ErrorLine text={action.error} />
-				</section>
-			)}
-			<section className={styles.field}>
-				<h3 className={styles.fieldTitle}>{t("worksIn")}</h3>
-				<SessionLocation session={session} />
-			</section>
-		</div>
-	);
-}
-
-const INFO = ["info"] as const;
-
-/** Offers to turn a plain session into a project. */
-function NotProject({ session }: { readonly session: SessionId }) {
-	const { t } = useMessages(messages);
-	const place = useWorkspace(session, INFO);
-	const makeProject = useMakeProject();
-	const action = useAction();
-	const name = place.kind === "ready" ? place.held.data.info.name : undefined;
-	return (
-		<div className={styles.notProject}>
-			<Text>{t("notProject")}</Text>
-			<Button
-				disabled={name === undefined || makeProject === undefined}
-				onClick={() => {
-					if (name !== undefined && makeProject !== undefined)
-						void action.run((ctx) => makeProject(session, name, ctx));
-				}}
-				pending={action.pending}
-			>
-				{t("makeProject")}
-			</Button>
-			<ErrorLine text={action.error} />
 		</div>
 	);
 }

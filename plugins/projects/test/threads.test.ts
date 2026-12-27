@@ -32,6 +32,8 @@ const source = {
 		["7", "An old question"],
 	]),
 };
+const tools = { spawn: "spawn", send: "send", stop: "stop", ask: "ask", note: "note", addFiles: "add" };
+
 const names = (group: "needs" | "failed" | "working" | "idle" | "resolved", query?: string) =>
 	threadGroups(source, query)
 		.get(group)!
@@ -51,15 +53,18 @@ it("shows the question over the note, and searches both names and lines", () => 
 	assert.deepEqual(names("working", "layouts"), []);
 });
 
-it("tells the two roles apart and adds the goal only when there is one", () => {
-	const tools = { spawn: "spawn", send: "send", stop: "stop", ask: "ask", note: "note" };
-	assert.match(projectPrompt("orchestrator", "", tools), /you are its orchestrator/);
-	assert.doesNotMatch(projectPrompt("orchestrator", " ", tools), /goal/);
-	assert.match(projectPrompt("thread", "Ship it", tools), /You are a thread[\s\S]*Ship it$/);
+it("tells the two roles apart, and adds what a person gave the project only when there is some", () => {
+	const nothing = { instructions: " ", pins: [], files: [] };
+	assert.match(projectPrompt("orchestrator", nothing, tools), /you are its orchestrator/);
+	assert.doesNotMatch(projectPrompt("orchestrator", nothing, tools), /as a person wrote them|Pinned in|Also added/);
+	const context = { instructions: "Ship it", pins: ["/w/brief.md"], files: ["/w/a.png"] };
+	assert.match(
+		projectPrompt("thread", context, tools),
+		/You are a thread[\s\S]*Ship it[\s\S]*Pinned[\s\S]*- \/w\/brief\.md[\s\S]*- \/w\/a\.png$/,
+	);
 });
 
 it("knows the calls that would hold the orchestrator", () => {
-	const tools = { spawn: "spawn", send: "send", stop: "stop", ask: "ask", note: "note" };
 	assert.equal(waitsForThread("spawn", { once: true }, tools), true);
 	assert.equal(waitsForThread("send", { wait: true }, tools), true);
 	assert.equal(waitsForThread("spawn", { wait: false }, tools), false);
