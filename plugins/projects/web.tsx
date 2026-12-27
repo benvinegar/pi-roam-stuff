@@ -1,5 +1,6 @@
 // The plugin on the page: the Projects section of the coding app's sidebar and its rows' "Remove from Projects", the
-// project panel of a session's area, and what opens that panel the first time a project shows.
+// project panel of a session's area, what opens that panel the first time a project shows, and the threads' lines in the
+// conversation.
 
 import { contribute, defineFacet, MyMarks, Translations } from "@earendil-works/pi-roam/v1";
 import { thingPage, ViewAgendaIcon } from "@earendil-works/pi-roam/v1/web";
@@ -14,6 +15,7 @@ import { projectsPlugin } from "./plugin.ts";
 import { listedChange } from "./project-hold.ts";
 import { ProjectsSection } from "./rail.tsx";
 import { Starters } from "./starters.tsx";
+import { threadLines } from "./thread-lines.tsx";
 import { ThreadsPaneView, threadsRoute } from "./threads-pane.tsx";
 
 export default defineFacet((host, self) => {
@@ -55,5 +57,6 @@ export default defineFacet((host, self) => {
 	composerPart(self, { slot: "below", part: projectsPlugin.id("open-threads"), component: OpenThreads });
 	composerPart(self, { slot: "below", part: projectsPlugin.id("starters"), component: Starters });
 	composerPart(self, { slot: "below", part: projectsPlugin.id("take-asked"), component: TakeAsked });
+	threadLines(host, self);
 	self.contribute(Translations, messages.translations);
 });

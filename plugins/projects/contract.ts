@@ -46,6 +46,19 @@ export const Notes = map(obj({ line: str({ max: NOTE_MAX }), at: int<EpochMs>({ 
 /** Each thread's note (see `Notes`). */
 export type Notes = Static<typeof Notes>;
 
+/** The longest step of a thread's work and the most steps: a few words each, a card's worth. */
+export const STEP_MAX = 80;
+export const STEPS_MAX = 10;
+
+/** What a thread says it will do, in order, and how many of those it has done: the first `done` of them. */
+export const Steps = arr(str({ min: 1, max: STEP_MAX }), { min: 1, max: STEPS_MAX });
+export const Plan = obj({ steps: Steps, done: int({ min: 0, max: STEPS_MAX }) });
+export type Plan = Static<typeof Plan>;
+
+/** Each thread's plan by its conversation; none until it gave one. */
+export const Plans = map(Plan);
+export type Plans = Static<typeof Plans>;
+
 /** A pull request on GitHub, by its address: nothing after its number. */
 export const PULL_PATTERN = "https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+";
 export const PullUrl = str({ max: 300, pattern: `^${PULL_PATTERN}$` });
@@ -159,6 +172,7 @@ export const ProjectKind = projectsPlugin.thing("project", {
 	state: {
 		goal: str({ max: GOAL_MAX }),
 		notes: Notes,
+		plans: Plans,
 		files: arr(ProjectFile),
 		pins: arr(Pin),
 		outputs: Outputs,
@@ -173,6 +187,14 @@ export const ProjectKind = projectsPlugin.thing("project", {
 		/** Sets one thread's note and status (none given: none); the others stay. */
 		setNote: method(
 			obj({ conversation: ConversationKey, line: str({ min: 1, max: NOTE_MAX }), status: opt(ThreadStatus) }),
+		),
+		/** Sets one thread's steps, how many are done, or both; new steps start with none done. */
+		setPlan: method(
+			obj({
+				conversation: ConversationKey,
+				steps: opt(Steps),
+				done: opt(int({ min: 0, max: STEPS_MAX })),
+			}),
 		),
 		/** Adds files or folders, as what thread `conversation` made when given; one there already moves to the end. */
 		addFiles: method(obj({ files: arr(ProjectFile, { max: FILES_AT_ONCE }), conversation: opt(ConversationKey) })),
@@ -214,6 +236,7 @@ export const ProjectKind = projectsPlugin.thing("project", {
 			gives: [
 				"goal",
 				"notes",
+				"plans",
 				"files",
 				"pins",
 				"outputs",
@@ -232,6 +255,7 @@ export const ProjectKind = projectsPlugin.thing("project", {
 			gives: [
 				"read",
 				"setNote",
+				"setPlan",
 				"addFiles",
 				"addPulls",
 				"remember",

@@ -10,6 +10,8 @@ import {
 	contribute,
 	defineFacet,
 	forbidden,
+	int,
+	invalid,
 	isFullPath,
 	Locate,
 	NOT_ASKED,
@@ -43,6 +45,8 @@ import {
 	type ProjectId,
 	ProjectKind,
 	PullUrl,
+	STEPS_MAX,
+	Steps,
 } from "./contract.ts";
 import { samePin } from "./items.ts";
 import { notHere, placeLine } from "./places.ts";
@@ -190,22 +194,36 @@ export default defineFacet((host) => {
 	});
 });
 
-/** Sets the calling conversation's line in the project's list. */
+/** Sets the calling conversation's line in the project's list, and its steps. */
 function noteTool(project: ProjectId) {
 	return defineTool({
 		name: NOTE,
-		description: `Sets the line your thread shows in the person's list of threads: one plain sentence, at most ${NOTE_MAX} characters. \`status\` when your work rests: \`ready\` once there is a result for the person to look at, \`waiting\` while it waits for another thread or something outside; left out, none. \`pull_request\` is the GitHub address of one you opened or work on. The line and status replace those before.`,
+		description: `Sets the line your thread shows in the person's list of threads: one plain sentence, at most ${NOTE_MAX} characters. \`status\` when your work rests: \`ready\` once there is a result for the person to look at, \`waiting\` while it waits for another thread or something outside; left out, none. \`pull_request\` is the GitHub address of one you opened or work on. The line and status replace those before. \`steps\` is your plan, in order, a few words each; \`done\` how many of them, from the first, are finished. Either stays until given again, so \`{ done: 2 }\` alone is a whole call.`,
 		parameters: obj({
-			line: str({ min: 1, max: NOTE_MAX }),
+			line: opt(str({ min: 1, max: NOTE_MAX })),
 			status: opt(oneOf("ready", "waiting")),
 			pull_request: opt(PullUrl),
+			steps: opt(Steps),
+			done: opt(int({ min: 0, max: STEPS_MAX })),
 		}),
 		structuredOutputSchema: obj({}),
-		execute: async ({ line, status, pull_request }, api, context) => {
+		execute: async ({ line, status, pull_request, steps, done }, api, context) => {
+			if (status !== undefined && line === undefined)
+				throw invalid("args", "projects: give the `line` that goes with the status");
 			const conversation = conversationKey(api.conversationId);
 			await chord(async (ctx) => {
 				const write = await getThingWith(ProjectKind, project, "write", ctx);
-				await write.setNote({ conversation, line, ...(status === undefined ? {} : { status }) }, ctx);
+				if (steps !== undefined || done !== undefined)
+					await write.setPlan(
+						{
+							conversation,
+							...(steps === undefined ? {} : { steps }),
+							...(done === undefined ? {} : { done }),
+						},
+						ctx,
+					);
+				if (line !== undefined)
+					await write.setNote({ conversation, line, ...(status === undefined ? {} : { status }) }, ctx);
 				if (pull_request !== undefined) await write.addPulls({ conversation, pulls: [pull_request] }, ctx);
 			}, context);
 			return answered({});

@@ -28,6 +28,7 @@ import {
 	testModelProvider,
 } from "@earendil-works/pi-roam/v1/testing";
 import { type Place, ProjectKind } from "../contract.ts";
+import { knownConflicts } from "./card-conflicts.ts";
 import { pluginCopy } from "./plugin-copy.ts";
 
 let copy: Awaited<ReturnType<typeof pluginCopy>>;
@@ -59,6 +60,7 @@ beforeEach(async () => {
 		},
 		context,
 	);
+	await knownConflicts(page.browser);
 });
 afterEach(async () => {
 	try {

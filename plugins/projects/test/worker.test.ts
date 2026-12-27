@@ -71,5 +71,22 @@ it("tells the orchestrator its role and goal, and takes a note", async () => {
 			["First cut is ready"],
 		);
 	});
+
+	// Steps, then how many are done, each alone: the line stays.
+	h.respond([
+		script(
+			'const note = tools.benv__projects__project__note; const refused = await note({ status: "ready" }).then(() => "", String); await note({ steps: ["Cut it", "Share it"] }); await note({ done: 1 }); return refused;',
+		),
+		fauxAssistantMessage([fauxText("Noted.")]),
+	]);
+	assert.equal((await h.ask("Plan it.", context)).status, "done");
+	await asOwner(async (ctx) => {
+		const list = await ctx.get(ThingsList, { workspace: h.workspace, kind: ProjectKind.name, from: "" });
+		const row = (await until(list.list, ({ rows }) => rows.length > 0, within("the row", ctx))).rows[0]!;
+		const project = await ctx.get(ProjectKind.contract, { workspace: h.workspace, thing: idOf(ProjectKind, row)! });
+		const plans = await until(project.plans!, (all) => Object.values(all)[0]?.done === 1, within("the plan", ctx));
+		assert.deepEqual(Object.values(plans), [{ steps: ["Cut it", "Share it"], done: 1 }]);
+		assert.equal(Object.values(project.notes!.value)[0]?.line, "First cut is ready");
+	});
 	assert.deepEqual(h.errors, []);
 });

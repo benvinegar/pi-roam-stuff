@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+- The conversation shows where work goes to a thread and which thread a reply comes from: a line with the thread's name,
+  which opens it. Pointing at it shows the thread's steps and state.
+- A line above the composer names the threads that work now.
+- Threads can give their steps and tick them off, with the note they write already.
+
 ## [0.7.0]
 
 - The panel beside the conversation is called Project, as it holds more than the threads.

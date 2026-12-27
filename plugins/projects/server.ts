@@ -15,6 +15,7 @@ import {
 	PINS_KEPT,
 	Pin,
 	Place,
+	Plans,
 	ProjectFile,
 	ProjectKind,
 	ProjectSessions,
@@ -29,6 +30,7 @@ import {
 import { sameFile, samePin } from "./items.ts";
 import { messages } from "./messages.ts";
 import { newsOf, told } from "./news.ts";
+import { planned } from "./plan.ts";
 import { projectsPlugin } from "./plugin.ts";
 import { readPulls } from "./pulls.ts";
 import { serveWatch } from "./watch.ts";
@@ -43,6 +45,8 @@ const Goal = projectsPlugin.thingValue(ProjectKind, "goal", {
 });
 
 const StoredNotes = projectsPlugin.thingValue(ProjectKind, "notes", { version: 1, schema: Notes, empty: {} });
+
+const StoredPlans = projectsPlugin.thingValue(ProjectKind, "plans", { version: 1, schema: Plans, empty: {} });
 
 const Files = projectsPlugin.thingValue(ProjectKind, "files", { version: 1, schema: arr(ProjectFile), empty: [] });
 
@@ -81,10 +85,24 @@ export default defineFacet((host) => {
 	serveSelections(host, [ProjectSessions, SessionItems, Projects]);
 	serveWatch(host);
 	thingServer(host, ProjectKind, {
-		values: [Goal, StoredNotes, Files, Pins, StoredOutputs, StoredPulls, Memory, Reacts, StoredWatch, Places, Views],
+		values: [
+			Goal,
+			StoredNotes,
+			StoredPlans,
+			Files,
+			Pins,
+			StoredOutputs,
+			StoredPulls,
+			Memory,
+			Reacts,
+			StoredWatch,
+			Places,
+			Views,
+		],
 		implement: ({ thing, self }) => {
 			const goal = Goal.at(self, thing);
 			const notes = StoredNotes.at(self, thing);
+			const plans = StoredPlans.at(self, thing);
 			const files = Files.at(self, thing);
 			const pins = Pins.at(self, thing);
 			const outputs = StoredOutputs.at(self, thing);
@@ -115,6 +133,7 @@ export default defineFacet((host) => {
 				views: () => views.value,
 				goal: () => goal.value,
 				notes: () => notes.value,
+				plans: () => plans.value,
 				files: () => files.value,
 				pins: () => pins.value,
 				setGoal: async ({ goal: text }, ctx) => {
@@ -129,6 +148,16 @@ export default defineFacet((host) => {
 						({ files, pulls }) => ({ files, pulls, ...(status === undefined ? {} : { status }) }),
 						ctx,
 					);
+					return null;
+				},
+				setPlan: async ({ conversation, steps, done }, ctx) => {
+					await plans.update((all) => {
+						// The newest thread last, so the oldest go first.
+						const { [conversation]: before, ...others } = all;
+						const next = planned(before, steps, done);
+						if (next === undefined) throw invalid("args", "projects: give `steps` before `done`");
+						return Object.fromEntries([...Object.entries(others), [conversation, next]].slice(-NOTES_KEPT));
+					}, ctx);
 					return null;
 				},
 				addFiles: async ({ files: added, conversation }, ctx) => {

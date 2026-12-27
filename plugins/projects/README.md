@@ -15,6 +15,10 @@ orchestrator, which splits the work into threads. The threads are the session's 
     something outside), Idle and Resolved. A blue dot means something new since you last opened it. Press a thread to
     read it and reply in it. **Resolve** puts it away, and Reopen brings it back.
   - Under a thread, **what it made**: pull requests with their state and checks, files, and small pictures.
+- **Threads in the conversation.** Where the orchestrator starts a thread or gives one more work, and where a thread's
+  report leads to a reply, a small line names the thread. Press it to open the thread. Point at it, or reach it with the
+  keyboard, for a card with the thread's steps, what it waits for and its state; on a touch screen a tap shows the card,
+  with a button to open the thread. While threads work, a line above the composer names them.
 - **Ways to begin**, in a new project's empty chat. Each puts a first message in the composer for you to change.
 - **Context**, the panel's second tab:
   - **Instructions** for the orchestrator and all threads, and the **Memory** they share: decisions, requirements,
@@ -44,7 +48,8 @@ To turn an existing session into a project, open **Project** from its **+** menu
 
 ## For agents
 
-`benv__projects__project__note({ line, status?, pull_request? })` sets the line the calling thread shows in the list, and
+`benv__projects__project__note({ line?, status?, pull_request?, steps?, done? })` sets the line the calling thread shows in
+the list, its steps, and how many of those are done (`{ done: 2 }` alone ticks one off). And
 `benv__projects__project__add_files({ paths })` puts files into Context.
 `show_artifact({ artifact })` shows an artifact in a custom view. `remember` and `edit_memory` change the shared memory;
 `make_worktree` and `remove_worktree` give a thread a branch and folder of its own. They exist only in a project's session.
@@ -65,6 +70,10 @@ To turn an existing session into a project, open **Project** from its **+** menu
 - Adding a file doesn't copy it. Removing it from the project leaves the file where it is.
 - An artifact shows when it was created: Pi doesn't say when one was last edited.
 - This is separate from Pi's own projects, which are folders that sessions start in.
+- A thread's card shows only what the thread said: its steps once it gave some, else its line. A report's own words are in
+  the thread; the conversation shows the thread's line and the orchestrator's reply.
+- The threads' lines take the place of Pi's own cards of the subagent tools, in projects only. Pi has no way to be told
+  that this is meant, so it logs two "contributed twice" lines in the browser's console per page.
 - The sidebar has no way for a plugin to leave a row out of its tree, so a listed project's second row is hidden with a
   style rule on Pi Roam's own markers. If a later version changes them, projects show twice until this is updated.
 

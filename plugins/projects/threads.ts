@@ -3,7 +3,7 @@
 import { type EpochMs, matchesWords } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import type { SubagentRow } from "@earendil-works/pi-roam/v1/sessions";
-import type { Notes, Outputs, ProjectFile, PullState, Pulls } from "./contract.ts";
+import type { Notes, Outputs, Plan, Plans, ProjectFile, PullState, Pulls } from "./contract.ts";
 
 export type Group = "needs" | "ready" | "failed" | "working" | "waiting" | "idle" | "resolved";
 
@@ -17,6 +17,8 @@ export type Thread = {
 	readonly group: Group;
 	/** What it waits for, else its own note. */
 	readonly line: string | undefined;
+	/** Its steps, when it gave any. */
+	readonly plan: Plan | undefined;
 	/** Durable's code of a failed run. */
 	readonly reason: string | undefined;
 	readonly at: EpochMs;
@@ -35,6 +37,7 @@ export type ThreadSource = {
 	readonly open: readonly SubagentRow[];
 	readonly archived: readonly SubagentRow[];
 	readonly notes: Notes;
+	readonly plans?: Plans;
 	readonly outputs: Outputs;
 	readonly pulls: Pulls;
 	/** The question each conversation waits on a person for. */
@@ -59,7 +62,19 @@ export function threadGroups(source: ThreadSource, query = ""): ReadonlyMap<Grou
 	return new Map(GROUPS.map((group) => [group, threads.filter((thread) => thread.group === group)]));
 }
 
-function threadOf(row: SubagentRow, { notes, outputs, pulls, questions }: ThreadSource, archived: boolean): Thread {
+/** One thread, resolved or not; none where the session has no such thread. */
+export function threadIn(source: ThreadSource, conversation: ConversationKey): Thread | undefined {
+	const is = (row: SubagentRow) => row.conversation === conversation;
+	const open = source.open.find(is);
+	const archived = open === undefined ? source.archived.find(is) : undefined;
+	return open !== undefined ? threadOf(open, source, false) : archived && threadOf(archived, source, true);
+}
+
+function threadOf(
+	row: SubagentRow,
+	{ notes, plans, outputs, pulls, questions }: ThreadSource,
+	archived: boolean,
+): Thread {
 	const question = questions.get(row.conversation);
 	const output = outputs[row.conversation];
 	const own = (output?.pulls ?? []).map((url) => ({ url, number: url.split("/").at(-1) ?? "", is: pulls[url]?.is }));
@@ -70,6 +85,7 @@ function threadOf(row: SubagentRow, { notes, outputs, pulls, questions }: Thread
 		name: row.name,
 		group: archived ? "resolved" : question !== undefined ? "needs" : restGroup(row, output?.status, own),
 		line: (archived ? undefined : question) ?? notes[row.conversation]?.line,
+		plan: plans?.[row.conversation],
 		reason: row.run.kind === "failed" ? row.run.reason : undefined,
 		at: row.lastActivityAt,
 		machine: row.location?.machine,
@@ -85,6 +101,9 @@ function restGroup(row: SubagentRow, status: Outputs[string]["status"], pulls: r
 	if (group !== "idle") return group;
 	return status ?? (pulls.some(({ is }) => is?.state === "open") ? "ready" : "idle");
 }
+
+/** Whether a thread is at work now. */
+export const isWorking = (row: SubagentRow) => runGroup(row) === "working";
 
 /** A thread its worker has not reported yet is starting: it works. */
 function runGroup(row: SubagentRow): Group {

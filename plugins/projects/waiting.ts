@@ -12,13 +12,13 @@ const NONE: Waiting = new Map();
 const PAGE = 25;
 const READ = ["revision"] as const;
 
-/** What waits for the reader now; while a read is out, what the one before said. */
-export function useWaiting(): { readonly waiting: Waiting; readonly failed: boolean } {
+/** What waits for the reader now; while a read is out, what the one before said. `known`: one was answered. */
+export function useWaiting(): { readonly waiting: Waiting; readonly failed: boolean; readonly known: boolean } {
 	const hold = useHeld(RequestInbox, {}, READ);
 	const held = hold.kind === "ready" ? hold.held : undefined;
 	const revision = held?.data.revision;
 	const { overlap } = useAction(held);
-	const [state, setState] = useState({ waiting: NONE, failed: false });
+	const [state, setState] = useState({ waiting: NONE, failed: false, known: false });
 	// biome-ignore lint/correctness/useExhaustiveDependencies: a new revision is what asks for a new read.
 	useEffect(() => {
 		if (held === undefined) return;
@@ -44,7 +44,9 @@ export function useWaiting(): { readonly waiting: Waiting; readonly failed: bool
 		}).then((result) => {
 			if (!current) return;
 			setState((before) =>
-				result.kind === "done" ? { waiting: result.value, failed: false } : { ...before, failed: true },
+				result.kind === "done"
+					? { waiting: result.value, failed: false, known: true }
+					: { ...before, failed: true, known: true },
 			);
 		});
 		return () => {
