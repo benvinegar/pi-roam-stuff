@@ -1,0 +1,55 @@
+// The plugin on the page: the Projects section of the coding app's sidebar and its rows' "Remove from Projects", the
+// threads panel of a session's area, and what opens that panel the first time a project shows.
+
+import { contribute, defineFacet, MyMarks, Translations } from "@earendil-works/pi-roam/v1";
+import { ForumIcon, thingPage } from "@earendil-works/pi-roam/v1/web";
+import { CodingRailActions, CodingRailSections } from "@earendil-works/pi-roam/v1/web/coding";
+import { composerPart, SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
+import { Listed, ProjectKind } from "./contract.ts";
+import { ThreadsPane } from "./contract.web.ts";
+import { messages } from "./messages.ts";
+import { OpenThreads } from "./open-threads.tsx";
+import { projectsPlugin } from "./plugin.ts";
+import { listedChange } from "./project-hold.ts";
+import { ProjectsSection } from "./rail.tsx";
+import { ThreadsPaneView, threadsRoute } from "./threads-pane.tsx";
+
+export default defineFacet((host, self) => {
+	thingPage(self, ProjectKind, {
+		title: messages.message("kindTitle"),
+		icon: ForumIcon,
+		configuration: true,
+		views: [],
+	});
+	self.contribute(CodingRailSections, [
+		{ slot: "body", part: projectsPlugin.id("projects"), order: 20, component: ProjectsSection },
+	]);
+	// The menu item writes the reader's mark, so it is contributed by an object that holds their marks.
+	contribute(host, projectsPlugin.id("rail-actions"), (own) => {
+		const marks = own.get(MyMarks, {});
+		own.contribute(CodingRailActions, [
+			{
+				id: projectsPlugin.id("remove"),
+				title: messages.message("removeFromProjects"),
+				order: 75,
+				appliesTo: (row) =>
+					row.kind === "workspace" && row.presence.kind === "present" && row.presence.marks[Listed.name] === true,
+				run: async (row, context) => {
+					await marks.set(listedChange(row.workspace, false), context);
+				},
+			},
+		]);
+		return {};
+	});
+	self.contribute(SessionParts, [
+		sidePart({
+			token: ThreadsPane,
+			title: messages.message("threads"),
+			icon: ForumIcon,
+			component: ThreadsPaneView,
+			route: threadsRoute,
+		}),
+	]);
+	composerPart(self, { slot: "below", part: projectsPlugin.id("open-threads"), component: OpenThreads });
+	self.contribute(Translations, messages.translations);
+});

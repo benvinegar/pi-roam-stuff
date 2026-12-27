@@ -1,0 +1,42 @@
+// The plugin's texts people read.
+
+import { projectsPlugin } from "./plugin.ts";
+
+export const messages = projectsPlugin.messages({
+	en: {
+		kindTitle: "Project",
+		tickRead: "Read",
+		tickNote: "Update thread notes",
+		tickEdit: "Change the goal",
+		projects: "Projects",
+		newProject: "New project",
+		projectName: "Project name",
+		folder: "Folder",
+		create: "Create project",
+		more: "Show more",
+		needsYou: "Needs you",
+		removeFromProjects: "Remove from Projects",
+		threads: "Threads",
+		context: "Context",
+		back: "Back to threads",
+		searchThreads: "Search threads",
+		artifacts: "Artifacts",
+		groupNeeds: (count: number) => `Needs you · ${count}`,
+		groupFailed: (count: number) => `Failed · ${count}`,
+		groupWorking: (count: number) => `Working · ${count}`,
+		groupIdle: (count: number) => `Idle · ${count}`,
+		groupResolved: (count: number) => `Resolved · ${count}`,
+		noThreads: "No threads yet. Give the orchestrator a task and it will start them.",
+		noMatch: "No threads match your search.",
+		resolve: "Resolve",
+		reopen: "Reopen",
+		goal: "Goal",
+		goalHint: "The orchestrator and every thread see this.",
+		noGoal: "No goal yet.",
+		worksIn: "Works in",
+		notProject: "This session isn’t a project yet.",
+		makeProject: "Make it a project",
+		needsFailed: "Couldn’t check which threads need you.",
+		thread: "Thread",
+	},
+});
