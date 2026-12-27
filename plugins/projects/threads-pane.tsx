@@ -8,27 +8,16 @@ import { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { AgentConversation } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	ArrowBackIcon,
-	ChevronRightIcon,
 	ErrorLine,
-	ExpandMoreIcon,
 	NotAvailable,
 	type RouteShape,
 	SearchField,
 	useAction,
 	useHeld,
-	useKindIcon,
 	useMessages,
-	useRegistry,
-	useThings,
 } from "@earendil-works/pi-roam/v1/web";
-import { ThingPages } from "@earendil-works/pi-roam/v1/web/kit";
-import {
-	type SessionAgent,
-	SessionMark,
-	TimeAgo,
-	useFailureWords,
-	useSessionAgent,
-} from "@earendil-works/pi-roam/v1/web/sessions";
+import { FilePane } from "@earendil-works/pi-roam/v1/web/files";
+import { type SessionAgent, useSessionAgent } from "@earendil-works/pi-roam/v1/web/sessions";
 import {
 	AttachDrop,
 	type Quote,
@@ -40,13 +29,20 @@ import {
 	useSessionSide,
 } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useCallback, useMemo, useRef, useState } from "react";
+import { Artifacts } from "./artifacts.tsx";
 import { ContextView } from "./context-view.tsx";
 import type { ThreadsSpot } from "./contract.web.ts";
+import { useFileUrl } from "./file-url.ts";
+import { Heading } from "./heading.tsx";
 import { messages } from "./messages.ts";
+import { NoThreads } from "./no-threads.tsx";
 import { NotProject } from "./not-project.tsx";
 import { useProject } from "./project-hold.ts";
 import styles from "./projects.module.css";
-import { GROUPS, type Group, type Thread, threadGroups } from "./threads.ts";
+import { usePullRefresh } from "./pull-refresh.ts";
+import { useIsNew, useSee } from "./seen.ts";
+import { ThreadRow } from "./thread-row.tsx";
+import { GROUPS, type Group, threadGroups } from "./threads.ts";
 import { useWaiting, type Waiting } from "./waiting.ts";
 
 /** The panel's piece of the address: none, `context`, or `thread/<conversation>`, checked. */
@@ -61,8 +57,8 @@ export const threadsRoute: RouteShape<ThreadsSpot> = {
 };
 
 const AGENT_READ = ["subagents", "archivedSubagents"] as const;
-const NOTES = ["notes"] as const;
-const NO_NOTES = {};
+const READ = ["notes", "outputs", "pulls"] as const;
+const NOTHING = { notes: {}, outputs: {}, pulls: {} };
 const NO_QUESTIONS: ReadonlyMap<string, string> = new Map();
 const NO_READ = [] as const;
 
@@ -157,16 +153,27 @@ function ThreadList({
 	readonly onOpen: (conversation: ConversationKey) => void;
 }) {
 	const { t } = useMessages(messages);
-	const project = useProject(session, NOTES);
+	const project = useProject(session, READ);
 	const [query, setQuery] = useState("");
-	const [unfolded, setUnfolded] = useState(false);
+	// The groups folded or unfolded by hand; resolved threads start folded.
+	const [folds, setFolds] = useState<ReadonlyMap<Group | "artifacts", boolean>>(new Map([["resolved", true]]));
+	const fold = (group: Group | "artifacts") => setFolds((now) => new Map(now).set(group, now.get(group) !== true));
+	const isNew = useIsNew(session);
 	const { subagents, archivedSubagents } = agent.data;
-	const notes = project.kind === "ready" ? project.held.data.notes : NO_NOTES;
+	const held = project.kind === "ready" ? project.held : undefined;
+	const { notes, outputs, pulls } = held?.data ?? NOTHING;
 	const questions = waiting.get(session) ?? NO_QUESTIONS;
 	const groups = useMemo(
-		() => threadGroups({ open: subagents.rows, archived: archivedSubagents.rows, notes, questions }, query),
-		[subagents, archivedSubagents, notes, questions, query],
+		() =>
+			threadGroups(
+				{ open: subagents.rows, archived: archivedSubagents.rows, notes, outputs, pulls, questions },
+				query,
+			),
+		[subagents, archivedSubagents, notes, outputs, pulls, questions, query],
 	);
+	usePullRefresh(held, outputs);
+	const side = useSessionSide();
+	const file = useFileUrl(session);
 	const searching = query.trim() !== "";
 	const none = GROUPS.every((group) => groups.get(group)?.length === 0);
 	return (
@@ -178,36 +185,39 @@ function ThreadList({
 				{project.kind === "none" ? <NotProject session={session} /> : null}
 				{project.kind === "failed" ? <ErrorLine text={project.error} /> : null}
 				{failed ? <ErrorLine text={t("needsFailed")} /> : null}
-				{searching ? null : <Artifacts session={session} />}
+				{searching ? null : (
+					<Artifacts folded={folds.get("artifacts") === true} onFold={() => fold("artifacts")} session={session} />
+				)}
 				{GROUPS.map((group) => {
 					const threads = groups.get(group) ?? [];
 					if (threads.length === 0) return null;
-					const folds = group === "resolved" && !searching;
+					const folded = folds.get(group) === true && !searching;
 					const heading = t(HEADINGS[group], threads.length);
 					return (
 						<section aria-label={heading} className={styles.group} data-projects-group={group} key={group}>
-							{folds ? (
-								<Button
-									aria-expanded={unfolded}
-									className={styles.fold}
-									hierarchy="tertiary"
-									iconEnd={unfolded ? <ExpandMoreIcon /> : <ChevronRightIcon />}
-									onClick={() => setUnfolded(!unfolded)}
-								>
-									{heading}
-								</Button>
-							) : (
-								<h3 className={styles.groupTitle}>{heading}</h3>
-							)}
-							{folds && !unfolded
+							<Heading folded={folded} onFold={() => fold(group)}>
+								{heading}
+							</Heading>
+							{folded
 								? null
 								: threads.map((thread) => (
-										<ThreadRow key={thread.conversation} onOpen={onOpen} thread={thread} />
+										<ThreadRow
+											isNew={isNew(thread)}
+											key={thread.conversation}
+											onFile={
+												side === undefined
+													? undefined
+													: (made) => side.open(FilePane, made, { pending: true })
+											}
+											onOpen={onOpen}
+											thread={thread}
+											url={file}
+										/>
 									))}
 						</section>
 					);
 				})}
-				{none ? <Text className={styles.empty}>{t(searching ? "noMatch" : "noThreads")}</Text> : null}
+				{!none ? null : searching ? <Text className={styles.empty}>{t("noMatch")}</Text> : <NoThreads />}
 			</div>
 		</>
 	);
@@ -215,81 +225,13 @@ function ThreadList({
 
 const HEADINGS = {
 	needs: "groupNeeds",
+	ready: "groupReady",
+	waiting: "groupWaiting",
 	failed: "groupFailed",
 	working: "groupWorking",
 	idle: "groupIdle",
 	resolved: "groupResolved",
 } as const satisfies Record<Group, string>;
-
-function ThreadRow({
-	thread,
-	onOpen,
-}: {
-	readonly thread: Thread;
-	readonly onOpen: (conversation: ConversationKey) => void;
-}) {
-	const { t } = useMessages(messages);
-	const failure = useFailureWords(thread.reason === undefined ? undefined : { reason: thread.reason });
-	const line = thread.group === "failed" ? (failure ?? thread.line) : thread.line;
-	return (
-		<button
-			className={styles.thread}
-			data-projects-thread={thread.conversation}
-			onClick={() => onOpen(thread.conversation)}
-			type="button"
-		>
-			<span className={styles.threadMark}>
-				{thread.group === "needs" ? (
-					<span aria-label={t("needsYou")} className={styles.needsDot} role="img" />
-				) : (
-					<SessionMark
-						status={thread.group === "working" ? "working" : thread.group === "failed" ? "failed" : "idle"}
-					/>
-				)}
-			</span>
-			<span className={styles.threadName}>{thread.name}</span>
-			<TimeAgo at={thread.at} className={styles.threadTime} />
-			{line === undefined ? null : <span className={styles.threadLine}>{line}</span>}
-		</button>
-	);
-}
-
-/** The things living in the session that people open (documents, widgets, boards): what the project published. */
-function Artifacts({ session }: { readonly session: SessionId }) {
-	const { t } = useMessages(messages);
-	const things = useThings(session);
-	const pages = useRegistry(ThingPages);
-	const iconOf = useKindIcon();
-	const side = useSessionSide();
-	if (things.kind !== "ready" || side === undefined) return null;
-	const rows = things.rows.filter(({ from, kind, hidden }) => {
-		const page = pages?.get(kind)?.value;
-		return from === null && !hidden && page !== undefined && page.views.length > 0 && page.configuration !== true;
-	});
-	if (rows.length === 0) return null;
-	return (
-		<section aria-label={t("artifacts")} className={styles.group} data-projects-artifacts="">
-			<h3 className={styles.groupTitle}>{t("artifacts")}</h3>
-			<div className={styles.artifacts}>
-				{rows.map((row) => {
-					const Icon = iconOf(row.kind);
-					return (
-						<button
-							className={styles.artifact}
-							key={row.thing}
-							onClick={() => side.open(row.thing)}
-							title={row.name}
-							type="button"
-						>
-							<Icon />
-							<span className={styles.artifactName}>{row.name}</span>
-						</button>
-					);
-				})}
-			</div>
-		</section>
-	);
-}
 
 /** One thread: its name, Resolve or Reopen, and its conversation with a composer for those who may write. */
 function ThreadView({
@@ -307,6 +249,7 @@ function ThreadView({
 	const action = useAction(agent);
 	const open = agent.data.subagents.rows.find((row) => row.conversation === conversation);
 	const archived = agent.data.archivedSubagents.rows.find((row) => row.conversation === conversation);
+	useSee(session, conversation, (open ?? archived)?.lastActivityAt);
 	const archive = agent.can.archive;
 	// Resolving stops a thread, so it is offered only once the thread rests.
 	const offers = archive !== undefined && (archived !== undefined || (open !== undefined && open.run.kind !== "busy"));

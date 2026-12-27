@@ -9,10 +9,16 @@ import styles from "./projects.module.css";
 const PICTURES = /\.(png|jpe?g|gif|webp|avif|bmp)$/i;
 
 /** The biggest picture fetched for a thumbnail. */
-const MAX_BYTES = 12 * 1024 * 1024;
+export const MAX_BYTES = 12 * 1024 * 1024;
 
-/** The thumbnail's pixels: twice its size on the page, for sharp screens. */
-const PIXELS = 72;
+/** The thumbnail's pixels: twice its size on the page, for sharp screens; a large one's, and its shape. */
+const SMALL = { width: 72, height: 72 };
+const LARGE = { width: 240, height: 150 };
+
+/** Whether `name` is a picture's. */
+export function isPicture(name: string): boolean {
+	return PICTURES.test(name);
+}
 
 /** Whether `name`, of `size` bytes, gets a thumbnail. */
 export function hasThumbnail(name: string, size: number): boolean {
@@ -23,10 +29,13 @@ export function hasThumbnail(name: string, size: number): boolean {
 export function Thumbnail({
 	url,
 	version,
+	large = false,
 }: {
 	readonly url: (ctx: Context) => Promise<string>;
 	readonly version: string;
+	readonly large?: boolean;
 }) {
+	const { width, height } = large ? LARGE : SMALL;
 	const box = useRef<HTMLSpanElement>(null);
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const [seen, setSeen] = useState(false);
@@ -50,22 +59,26 @@ export function Thumbnail({
 			const picture = await createImageBitmap(await answer.blob());
 			const target = canvas.current?.getContext("2d");
 			if (!ended.signal.aborted && target !== null && target !== undefined) {
-				// Fills the square, cut at the longer side's ends.
-				const side = Math.min(picture.width, picture.height);
-				const left = (picture.width - side) / 2;
-				const top = (picture.height - side) / 2;
-				target.clearRect(0, 0, PIXELS, PIXELS);
-				target.drawImage(picture, left, top, side, side, 0, 0, PIXELS, PIXELS);
+				// Fills its shape, cut at the longer side's ends.
+				const scale = Math.min(picture.width / width, picture.height / height);
+				const [across, down] = [width * scale, height * scale];
+				const [left, top] = [(picture.width - across) / 2, (picture.height - down) / 2];
+				target.clearRect(0, 0, width, height);
+				target.drawImage(picture, left, top, across, down, 0, 0, width, height);
 				setDrawn(true);
 			}
 			picture.close();
 		});
 		return () => ended.abort();
-	}, [seen, version, overlap]);
+	}, [seen, version, width, height, overlap]);
 	return (
-		<span className={styles.thumbnail} data-projects-thumbnail={drawn ? "drawn" : "waiting"} ref={box}>
+		<span
+			className={large ? styles.thumbnailLarge : styles.thumbnail}
+			data-projects-thumbnail={drawn ? "drawn" : "waiting"}
+			ref={box}
+		>
 			{drawn ? null : <ImageIcon />}
-			<canvas aria-hidden className={styles.picture} height={PIXELS} hidden={!drawn} ref={canvas} width={PIXELS} />
+			<canvas aria-hidden className={styles.picture} height={height} hidden={!drawn} ref={canvas} width={width} />
 		</span>
 	);
 }

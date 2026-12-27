@@ -12,6 +12,7 @@ import { OpenThreads } from "./open-threads.tsx";
 import { projectsPlugin } from "./plugin.ts";
 import { listedChange } from "./project-hold.ts";
 import { ProjectsSection } from "./rail.tsx";
+import { Starters } from "./starters.tsx";
 import { ThreadsPaneView, threadsRoute } from "./threads-pane.tsx";
 
 export default defineFacet((host, self) => {
@@ -51,5 +52,6 @@ export default defineFacet((host, self) => {
 		}),
 	]);
 	composerPart(self, { slot: "below", part: projectsPlugin.id("open-threads"), component: OpenThreads });
+	composerPart(self, { slot: "below", part: projectsPlugin.id("starters"), component: Starters });
 	self.contribute(Translations, messages.translations);
 });

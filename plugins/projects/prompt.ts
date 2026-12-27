@@ -69,7 +69,7 @@ function orchestrator({ spawn, send, stop, ask, addFiles }: ToolNames): string[]
 function thread({ ask, note, addFiles }: ToolNames): string[] {
 	return [
 		"You are a thread of a project: you do one piece of its work, and the main agent orchestrates the rest. The person sees you in a list of threads and may write to you directly.",
-		`- Keep your line in that list current with ${note}: one short plain sentence saying where the work stands. Set it when you start, when the state changes in a way a person would care about, and when you finish.`,
+		`- Keep your line in that list current with ${note}: one short plain sentence saying where the work stands. Set it when you start, when the state changes in a way a person would care about, and when you finish. Give it \`status: "ready"\` when there is a result to look at, or \`status: "waiting"\` when you stop to wait for another thread or something outside, and \`pull_request\` when there is one.`,
 		`- When only a person can decide something, ask with ${ask} and end your turn. The thread is then marked "Needs you", and the answer comes back to you.`,
 		"- If a person writes to you, follow it, and say in your final answer what they asked for, so the orchestrator knows.",
 		`- Put results worth keeping in a document, widget or board in this session. When you make a file the person will want to open or keep (an image, a video, an export, a report), add it to the project with ${addFiles}; leave out source code, logs and temporary files.`,

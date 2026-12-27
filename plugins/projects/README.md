@@ -10,9 +10,12 @@ orchestrator, which splits the work into threads. The threads are the session's 
   only takes it off this list.
 - **The Threads panel**, beside the orchestrator's conversation. It opens by itself the first time you see a project on
   a device; later it is in the **+** menu after the tabs. It lists:
-  - **Artifacts**: the documents, widgets and boards made in the session.
-  - **Threads**, grouped as Needs you, Failed, Working, Idle and Resolved. Press one to read it and reply in it.
-    **Resolve** puts a thread away, and Reopen brings it back.
+  - **Artifacts**: the documents, widgets and boards made in the session, as small previews.
+  - **Threads**, grouped as Ready for review, Waiting on you, Failed, Working, On hold (waiting for another thread or
+    something outside), Idle and Resolved. A blue dot means something new since you last opened it. Press a thread to
+    read it and reply in it. **Resolve** puts it away, and Reopen brings it back.
+  - Under a thread, **what it made**: pull requests with their state and checks, files, and small pictures.
+- **Ways to begin**, under a new project's empty chat. Each puts a first message in the composer for you to change.
 - **Context**, the panel's other tab:
   - **Instructions** the orchestrator and all threads follow.
   - **Pinned** files and artifacts, which they are told to read first. Drag a row or a file from your computer there, or
@@ -27,12 +30,15 @@ To turn an existing session into a project, open **Threads** from its **+** menu
 
 ## For agents
 
-`benv__projects__project__note({ line })` sets the line the calling thread shows in the list, and
+`benv__projects__project__note({ line, status?, pull_request? })` sets the line the calling thread shows in the list, and
 `benv__projects__project__add_files({ paths })` puts files into Context. Both exist only in a project's session.
 
 ## Good to know
 
 - Threads share their session's worker and budget.
+- Pull requests are found when a thread runs `gh pr create`, or named by the thread. Their state is read with the GitHub
+  CLI (`gh`) signed in on the machine Pi runs on, at most once a minute while the panel is open. Without `gh`, only the
+  number shows.
 - Adding a file doesn't copy it. Removing it from the project leaves the file where it is.
 - An artifact shows when it was created: Pi doesn't say when one was last edited.
 - This is separate from Pi's own projects, which are folders that sessions start in.

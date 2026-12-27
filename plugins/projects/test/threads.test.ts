@@ -5,7 +5,9 @@ import type { EpochMs } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import type { SubagentRow } from "@earendil-works/pi-roam/v1/sessions";
 import { projectPrompt, waitsForThread } from "../prompt.ts";
-import { threadGroups } from "../threads.ts";
+import { pullState } from "../pulls.ts";
+import { pullsIn } from "../pulls-in.ts";
+import { pullGroups, threadGroups } from "../threads.ts";
 
 const row = (key: string, name: string, run: SubagentRow["run"], at: number): SubagentRow => ({
 	conversation: key as ConversationKey,
@@ -27,6 +29,8 @@ const source = {
 	],
 	archived: [row("7", "Data model", { kind: "idle" }, 5)],
 	notes: { 3: { line: "Export works", at: 1 as EpochMs }, 4: { line: "Four layouts pass", at: 1 as EpochMs } },
+	outputs: {},
+	pulls: {},
 	questions: new Map([
 		["3", "Send resolved comments too?"],
 		["7", "An old question"],
@@ -69,4 +73,60 @@ it("knows the calls that would hold the orchestrator", () => {
 	assert.equal(waitsForThread("send", { wait: true }, tools), true);
 	assert.equal(waitsForThread("spawn", { wait: false }, tools), false);
 	assert.equal(waitsForThread("other", { wait: true }, tools), false);
+});
+
+const url = (number: number) => `https://github.com/modem-dev/hunk/pull/${number}`;
+const pull = (number: number, state: "open" | "merged" | "draft") => ({
+	[url(number)]: { is: { state, checks: "passed", title: `Change ${number}` } as const, at: 1 as EpochMs },
+});
+
+it("puts a resting thread where it says, or under review while a pull request of its own is open", () => {
+	const with_ = (outputs: (typeof source)["outputs"], pulls: (typeof source)["pulls"] = {}) =>
+		[...threadGroups({ ...source, outputs, pulls })].flatMap(([group, threads]) =>
+			threads.filter(({ name }) => name === "Test terminals").map(() => group),
+		);
+	assert.deepEqual(with_({ 4: { status: "ready", files: [], pulls: [] } }), ["ready"]);
+	assert.deepEqual(with_({ 4: { status: "waiting", files: [], pulls: [url(1)] } }, pull(1, "open")), ["waiting"]);
+	assert.deepEqual(with_({ 4: { files: [], pulls: [url(1)] } }, pull(1, "open")), ["ready"]);
+	assert.deepEqual(with_({ 4: { files: [], pulls: [url(1)] } }, pull(1, "merged")), ["idle"]);
+});
+
+it("names up to two pull requests of a state and counts more", () => {
+	const all = [1, 2].map((n) => ({ url: url(n), number: `${n}`, is: pull(n, "open")[url(n)]!.is }));
+	const merged = [3, 4, 5].map((n) => ({ url: url(n), number: `${n}`, is: pull(n, "merged")[url(n)]!.is }));
+	assert.deepEqual(
+		pullGroups([...merged, ...all]).map(({ state, pulls }) => [state, pulls.length]),
+		[
+			["open", 1],
+			["open", 1],
+			["merged", 3],
+		],
+	);
+});
+
+it("finds the pull request gh opened, and no other address", () => {
+	const answer = { output: [{ type: "text", text: `Creating…\n${url(12)}\nsee ${url(9)}/files` }] };
+	assert.deepEqual(pullsIn("bash", { command: "git push && gh pr create --fill" }, answer), [url(12), url(9)]);
+	assert.deepEqual(pullsIn("bash", { command: "gh pr list" }, answer), []);
+	assert.deepEqual(pullsIn("read", { command: "gh pr create" }, answer), []);
+});
+
+it("reads GitHub's answer, whatever it holds", () => {
+	const of = (answer: object) => pullState(JSON.stringify(answer));
+	assert.deepEqual(of({ state: "OPEN", isDraft: false, title: "A", statusCheckRollup: [{ conclusion: "SUCCESS" }] }), {
+		state: "open",
+		checks: "passed",
+		title: "A",
+	});
+	assert.equal(of({ state: "OPEN", isDraft: true }).state, "draft");
+	assert.equal(
+		of({ state: "OPEN", statusCheckRollup: [{ conclusion: "", status: "IN_PROGRESS" }] }).checks,
+		"running",
+	);
+	assert.equal(
+		of({ state: "OPEN", statusCheckRollup: [{ state: "SUCCESS" }, { conclusion: "FAILURE" }] }).checks,
+		"failed",
+	);
+	assert.equal(of({ state: "MERGED" }).state, "merged");
+	assert.equal(pullState("not json").state, "unknown");
 });

@@ -3,12 +3,12 @@
 import { type EpochMs, matchesWords } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import type { SubagentRow } from "@earendil-works/pi-roam/v1/sessions";
-import type { Notes } from "./contract.ts";
+import type { Notes, Outputs, ProjectFile, PullState, Pulls } from "./contract.ts";
 
-export type Group = "needs" | "failed" | "working" | "idle" | "resolved";
+export type Group = "needs" | "ready" | "failed" | "working" | "waiting" | "idle" | "resolved";
 
 /** The groups in the order the panel shows them. */
-export const GROUPS: readonly Group[] = ["needs", "failed", "working", "idle", "resolved"];
+export const GROUPS: readonly Group[] = ["needs", "ready", "failed", "working", "waiting", "idle", "resolved"];
 
 /** One thread as the panel lists it. */
 export type Thread = {
@@ -20,13 +20,21 @@ export type Thread = {
 	/** Durable's code of a failed run. */
 	readonly reason: string | undefined;
 	readonly at: EpochMs;
+	/** What it made, the newest first. */
+	readonly files: readonly ProjectFile[];
+	readonly pulls: readonly ThreadPull[];
 };
+
+/** A pull request as a thread shows it. */
+export type ThreadPull = { readonly url: string; readonly number: string; readonly is: PullState | undefined };
 
 /** What the list is made of. */
 export type ThreadSource = {
 	readonly open: readonly SubagentRow[];
 	readonly archived: readonly SubagentRow[];
 	readonly notes: Notes;
+	readonly outputs: Outputs;
+	readonly pulls: Pulls;
 	/** The question each conversation waits on a person for. */
 	readonly questions: ReadonlyMap<string, string>;
 };
@@ -37,25 +45,63 @@ export function threadGroups(source: ThreadSource, query = ""): ReadonlyMap<Grou
 		...source.open.map((row) => threadOf(row, source, false)),
 		...source.archived.map((row) => threadOf(row, source, true)),
 	]
-		.filter(({ name, line }) => query.trim() === "" || matchesWords(`${name} ${line ?? ""}`, query))
+		.filter(
+			({ name, line, pulls }) =>
+				query.trim() === "" ||
+				matchesWords(
+					`${name} ${line ?? ""} ${pulls.map(({ number, is }) => `#${number} ${is?.title ?? ""}`).join(" ")}`,
+					query,
+				),
+		)
 		.sort((a, b) => b.at - a.at);
 	return new Map(GROUPS.map((group) => [group, threads.filter((thread) => thread.group === group)]));
 }
 
-function threadOf(row: SubagentRow, { notes, questions }: ThreadSource, archived: boolean): Thread {
+function threadOf(row: SubagentRow, { notes, outputs, pulls, questions }: ThreadSource, archived: boolean): Thread {
 	const question = questions.get(row.conversation);
+	const output = outputs[row.conversation];
+	const own = (output?.pulls ?? []).map((url) => ({ url, number: url.split("/").at(-1) ?? "", is: pulls[url]?.is }));
 	return {
+		files: (output?.files ?? []).toReversed(),
+		pulls: own.toReversed(),
 		conversation: row.conversation,
 		name: row.name,
-		group: archived ? "resolved" : question !== undefined ? "needs" : runGroup(row),
+		group: archived ? "resolved" : question !== undefined ? "needs" : restGroup(row, output?.status, own),
 		line: (archived ? undefined : question) ?? notes[row.conversation]?.line,
 		reason: row.run.kind === "failed" ? row.run.reason : undefined,
 		at: row.lastActivityAt,
 	};
 }
 
+/**
+ * A resting thread's group: what it says, else ready while a pull request of its own is open for review. What its run
+ * came to goes first.
+ */
+function restGroup(row: SubagentRow, status: Outputs[string]["status"], pulls: readonly ThreadPull[]): Group {
+	const group = runGroup(row);
+	if (group !== "idle") return group;
+	return status ?? (pulls.some(({ is }) => is?.state === "open") ? "ready" : "idle");
+}
+
 /** A thread its worker has not reported yet is starting: it works. */
 function runGroup(row: SubagentRow): Group {
 	if (row.run.kind === "failed") return "failed";
 	return row.run.kind === "busy" || row.lastActivityAt === 0 ? "working" : "idle";
+}
+
+/** A thread's pull requests of one state. */
+export type PullGroup = { readonly state: PullState["state"]; readonly pulls: readonly ThreadPull[] };
+
+const PULL_STATES: readonly PullState["state"][] = ["open", "draft", "closed", "merged", "unknown"];
+
+/** How many pull requests of one state show each by its number; more show as a count. */
+const PULLS_NAMED = 2;
+
+/** `pulls` by state, what is open first: a group of its own for each that shows by its number. */
+export function pullGroups(pulls: readonly ThreadPull[]): readonly PullGroup[] {
+	return PULL_STATES.flatMap((state): PullGroup[] => {
+		const those = pulls.filter(({ is }) => (is?.state ?? "unknown") === state);
+		if (those.length === 0) return [];
+		return those.length <= PULLS_NAMED ? those.map((pull) => ({ state, pulls: [pull] })) : [{ state, pulls: those }];
+	});
 }

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0]
+
+- Threads are grouped by what they need: Ready for review, Waiting on you, Working, On hold, Idle. Groups fold.
+- Threads show their pull requests with live state and checks, their files and pictures, and a dot for new activity.
+- Artifacts show as previews.
+- New projects suggest ways to begin, and the empty Threads list says what will show there.
+
 ## [0.2.0]
 
 - Context lists the project's files and artifacts, with picture thumbnails, search and sorting. Add files by upload, drop

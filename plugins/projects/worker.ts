@@ -10,6 +10,8 @@ import {
 	forbidden,
 	isFullPath,
 	obj,
+	oneOf,
+	opt,
 	str,
 	Workspace,
 	withTicks,
@@ -24,10 +26,19 @@ import {
 	SessionSettings,
 	thingHarness,
 } from "@earendil-works/pi-roam/v1/worker/harness";
-import { FILES_AT_ONCE, NOTE_MAX, type Pin, type ProjectFile, type ProjectId, ProjectKind } from "./contract.ts";
+import {
+	FILES_AT_ONCE,
+	NOTE_MAX,
+	type Pin,
+	type ProjectFile,
+	type ProjectId,
+	ProjectKind,
+	PullUrl,
+} from "./contract.ts";
 import { samePin } from "./items.ts";
 import { projectsPlugin } from "./plugin.ts";
 import { NO_WAITING, projectPrompt, type ToolNames, waitsForThread } from "./prompt.ts";
+import { pullsIn } from "./pulls-in.ts";
 
 const NOTE = agentTool(ProjectKind.name, "note");
 const ADD_FILES = agentTool(ProjectKind.name, "add-files");
@@ -65,14 +76,33 @@ export default defineFacet((host) => {
 					? { block: NO_WAITING }
 					: undefined,
 		});
+		// The project held last: the hook below is made once, as `neverWait`.
+		let held: ProjectId | undefined;
+		/** A pull request a thread opens with the GitHub CLI is its output, whether or not it says so. */
+		const pullsOpened = hook(ToolTask, {
+			afterTool: async (call, result, api, context) => {
+				const pulls = pullsIn(call.name, call.arguments, result);
+				const project = held;
+				if (pulls.length > 0 && project !== undefined && orchestrates(api.conversationId) === false) {
+					const conversation = conversationKey(api.conversationId);
+					await chord(
+						async (ctx) =>
+							(await getThingWith(ProjectKind, project, "write", ctx)).addPulls({ conversation, pulls }, ctx),
+						context,
+					);
+				}
+				return undefined;
+			},
+		});
 		thingHarness(self, ProjectKind, (things) => {
 			const project = things.at(-1);
+			held = project?.thing;
 			if (project === undefined) return {};
 			const read = withTicks(project.ref, "read");
 			return {
 				description:
 					"This session's project: the line each thread shows in the person's list, and the project's files.",
-				hooks: [neverWait],
+				hooks: [neverWait, pullsOpened],
 				tools: [noteTool(project.thing), addFilesTool(project.thing, locationOf)],
 				prompt: [
 					{
@@ -101,16 +131,20 @@ export default defineFacet((host) => {
 function noteTool(project: ProjectId) {
 	return defineTool({
 		name: NOTE,
-		description: `Sets the line your thread shows in the person's list of threads: one plain sentence, at most ${NOTE_MAX} characters. It replaces the line before.`,
-		parameters: obj({ line: str({ min: 1, max: NOTE_MAX }) }),
+		description: `Sets the line your thread shows in the person's list of threads: one plain sentence, at most ${NOTE_MAX} characters. \`status\` when your work rests: \`ready\` once there is a result for the person to look at, \`waiting\` while it waits for another thread or something outside; left out, none. \`pull_request\` is the GitHub address of one you opened or work on. The line and status replace those before.`,
+		parameters: obj({
+			line: str({ min: 1, max: NOTE_MAX }),
+			status: opt(oneOf("ready", "waiting")),
+			pull_request: opt(PullUrl),
+		}),
 		structuredOutputSchema: obj({}),
-		execute: async ({ line }, api, context) => {
+		execute: async ({ line, status, pull_request }, api, context) => {
 			const conversation = conversationKey(api.conversationId);
-			await chord(
-				async (ctx) =>
-					(await getThingWith(ProjectKind, project, "write", ctx)).setNote({ conversation, line }, ctx),
-				context,
-			);
+			await chord(async (ctx) => {
+				const write = await getThingWith(ProjectKind, project, "write", ctx);
+				await write.setNote({ conversation, line, ...(status === undefined ? {} : { status }) }, ctx);
+				if (pull_request !== undefined) await write.addPulls({ conversation, pulls: [pull_request] }, ctx);
+			}, context);
 			return answered({});
 		},
 	});
@@ -146,8 +180,10 @@ function addFilesTool(
 			const partial = paths.find((path) => !isFullPath(path));
 			if (partial !== undefined) throw forbidden(`projects: "${partial}" is not a full path`);
 			const files = paths.map((path) => ({ machine, path }));
+			const conversation = conversationKey(api.conversationId);
 			await chord(
-				async (ctx) => (await getThingWith(ProjectKind, project, "write", ctx)).addFiles({ files }, ctx),
+				async (ctx) =>
+					(await getThingWith(ProjectKind, project, "write", ctx)).addFiles({ files, conversation }, ctx),
 				context,
 			);
 			return answered({});

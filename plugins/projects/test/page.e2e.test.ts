@@ -3,6 +3,9 @@
 // it, and take the project off the sidebar's list.
 // `PROJECTS_SHOTS=<folder>` keeps a screenshot of each step.
 import assert from "node:assert/strict";
+import { chmod, mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { BACKGROUND_CONTEXT as context, PI_WORKSPACE, Workspace } from "@earendil-works/pi-roam/v1";
 import {
@@ -18,7 +21,21 @@ import { pluginCopy } from "./plugin-copy.ts";
 
 let copy: Awaited<ReturnType<typeof pluginCopy>>;
 let page: OpenedPage;
+
+/** A `gh` that opens pull request 7 and says how each stands: from 20 on merged, else open with a failed check. */
+const GH = `#!/bin/sh
+if [ "$2" = create ]; then echo "https://github.com/acme/films/pull/7"; exit; fi
+case "$3" in
+*/pull/2?) echo '{"state":"MERGED","isDraft":false,"title":"Older work","statusCheckRollup":[]}' ;;
+*) echo '{"state":"OPEN","isDraft":false,"title":"Export comments","statusCheckRollup":[{"conclusion":"FAILURE"}]}' ;;
+esac
+`;
+
 beforeEach(async () => {
+	const bin = await mkdtemp(join(tmpdir(), "pi-projects-gh-"));
+	await writeFile(join(bin, "gh"), GH);
+	await chmod(join(bin, "gh"), 0o755);
+	process.env.PATH = `${bin}${delimiter}${process.env.PATH}`;
 	copy = await pluginCopy();
 	page = await openPage(
 		{
@@ -62,7 +79,7 @@ it("runs a project from its first message to a resolved thread", async () => {
 					code: 'const task = "Send comments to the agent."; let name = "It waited"; try { await tools.pi__subagents__tools__spawn({ name, task, once: true }); } catch (error) { if (String(error).includes("never waits")) name = "Export comments"; } return await tools.pi__subagents__tools__spawn({ name, task });',
 				}),
 				callAnswer("codemode", {
-					code: 'const here = (await tools.bash({ command: "mkdir -p films outside && echo one > notes.md && echo two > films/cut.txt && pwd" })).output.trim(); await tools.benv__projects__project__add_files({ paths: [here + "/films/cut.txt"] }); await tools.pi__markdown_documents__document__make({ name: "Film studio", markdown: "# Films" }); await tools.benv__projects__project__note({ line: "The export works" }); return await tools.pi__things__workspace__ask({ question: "Should resolved comments be sent too?", choices: ["Yes", "No"] });',
+					code: 'const here = (await tools.bash({ command: "mkdir -p films outside && echo one > notes.md && echo two > films/cut.txt && pwd" })).output.trim(); await tools.benv__projects__project__add_files({ paths: [here + "/films/cut.txt"] }); await tools.pi__markdown_documents__document__make({ name: "Film studio", markdown: "# Films" }); const png = "iVBORw0KGgoAAAANSUhEUgAAAKAAAABkCAIAAACO1KzYAAABD0lEQVR42u3cMQ0AIAxFwapjwRpeWNCEjnro0KG5hP0n79aG+HeX3zqv/Oz27IbQgIUGLDRgwIDtArYL2C5gwEIDFhqw0IDtArYL2C5gwEIDFhqw0IABtwKLNXsXMGChAQsNGDBgu4DtArYLGLDQgIUGLDRgu4DtArYLGLDQgIUGLDRgwL3AYrmqFBqw0IABA7YL2C5gu4ABCw1YaMBCA7YL2C5gu4ABCw1YaMBCAwYM2K5/suy6qrQLGLDQgIUGLDRgu4DtArYLGLDQgIUGLDRgu4DtArYLGLDQgIUGLLR/siC5qrQL2C5gu4ABCw1YaMBCA7YL2C5gu4ABCw1YaMBCAwYM2C5gu4ABCz16NwETKTm39+H1IwAAAABJRU5ErkJggg=="; await tools.bash({ command: "echo " + png + " | base64 -d > frame.png; gh pr create --fill" }); await tools.benv__projects__project__add_files({ paths: [here + "/frame.png"] }); for (const n of [21, 22, 23]) await tools.benv__projects__project__note({ line: "The export works", status: "ready", pull_request: "https://github.com/acme/films/pull/" + n });  return await tools.pi__things__workspace__ask({ question: "Should resolved comments be sent too?", choices: ["Yes", "No"] });',
 				}),
 				"The export works. I need one decision.",
 				"I started a thread for the export.",
@@ -82,19 +99,36 @@ it("runs a project from its first message to a resolved thread", async () => {
 	await browser.settled("[data-projects-panel]");
 	await browser.settled("[data-projects-row]");
 	await shot("3-empty-project");
+	// Ways to begin, gone once something was asked; the empty panel says what will show there.
+	await browser.settled("[data-projects-no-threads]");
+	await browser.settled("[data-projects-starters] button");
+	await browser.click("[data-projects-starters] button:nth-of-type(3)");
+	await browser.wait(
+		"document.querySelector('[data-coding-session] [contenteditable=\"true\"]').textContent.includes('Help me plan')",
+	);
+	await shot("3b-starter");
 	await browser.type('[data-coding-session] [contenteditable="true"]', "Let people comment on a line.");
 	await browser.enter();
 	await browser.settled('[data-projects-group="needs"] [data-projects-thread]');
+	assert.equal(await browser.evaluate("document.querySelector('[data-projects-starters]')"), null);
 	// Not `settled`: the dot takes no pointer, the row under it does.
 	await browser.wait(`document.querySelector('[data-projects-row] [aria-label="Needs you"]')?.checkVisibility()`);
 	assert.match(await browser.text('[data-projects-group="needs"]'), /Should resolved comments be sent too\?/);
 	assert.match(await browser.text("[data-projects-thread]"), /Export comments/, "a waiting spawn was refused");
+	// What it made: the pull request gh opened, those it named, its picture; and a dot, as nobody opened it yet.
+	await browser.wait("document.querySelector('[data-projects-pull=\"open\"]')?.textContent.includes('#7')");
+	await browser.wait("document.querySelector('[data-projects-pull=\"merged\"]')?.textContent.includes('3 merged')");
+	await browser.wait("document.querySelector('[data-projects-outputs] [data-projects-thumbnail=\"drawn\"]') !== null");
+	await browser.wait("document.querySelector('[data-projects-new-activity]') !== null");
+	await browser.wait("document.querySelector('[data-projects-artifact]')?.textContent.includes('Film studio')");
+	await browser.evaluate("new Promise((done) => setTimeout(done, 1200))");
 	await shot("4-needs-you");
 	await browser.click("[data-projects-thread]");
 	await browser.settled("[data-projects-thread-view] [contenteditable='true']");
 	await shot("5-thread");
 	await browser.click('[data-projects-thread-view] [aria-label="Back to threads"]');
 	await browser.settled("[data-projects-thread]");
+	await browser.wait("document.querySelector('[data-projects-new-activity]') === null");
 	// The project shows once: the tree below leaves out what the section lists.
 	await browser.wait("document.querySelector('[data-coding-places] [data-coding-item]') !== null");
 	await browser.wait("!document.querySelector('[data-coding-places] [data-coding-item]').checkVisibility()");
