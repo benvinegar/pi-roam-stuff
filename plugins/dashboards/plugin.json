@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "benv.dashboards",
+	"version": "0.1.0",
+	"title": "Dashboards",
+	"description": "Dashboards in the coding app's sidebar: each shows one widget, document or board large, with the agent that makes and changes it beside it."
+}

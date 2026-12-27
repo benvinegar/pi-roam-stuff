@@ -4,6 +4,7 @@ Plugins for [Pi Roam](https://pi.dev).
 
 | Plugin | What it does |
 | --- | --- |
+| [Dashboards](plugins/dashboards) | Dashboards in the sidebar: one artifact large, with the agent that makes and changes it beside it |
 | [Projects](plugins/projects) | Projects with an orchestrator that splits work into threads, listed in a panel beside the chat |
 
 ## Install

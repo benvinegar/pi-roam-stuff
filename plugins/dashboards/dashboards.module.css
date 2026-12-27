@@ -1,0 +1,191 @@
+/* The Dashboards section of the sidebar, a dashboard and the choice of what it shows. Elanor's tokens only. */
+
+.sectionHead {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-block-size: var(--semantic-dimension-size-medium);
+	padding-inline: var(--rail-row-start, var(--semantic-dimension-space-padding-small))
+		var(--rail-row-end, var(--semantic-dimension-space-padding-small));
+}
+
+.sectionLabel {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.rows {
+	gap: 0;
+}
+
+.dashboard {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
+.bar {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.name {
+	flex: 1;
+	margin: 0;
+	overflow: hidden;
+	min-inline-size: 0;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-label);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* The icon's panel is at the start, the chat at the end. */
+.dockEnd {
+	transform: scaleX(-1);
+}
+
+.panes {
+	display: flex;
+	flex: 1;
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
+.artifact {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-block-size: 0;
+	min-inline-size: 0;
+	overflow: auto;
+}
+
+.artifact[hidden] {
+	display: none;
+}
+
+.chat {
+	display: flex;
+	flex: 0 0 clamp(18rem, 34%, 26rem);
+	flex-direction: column;
+	min-block-size: 0;
+	min-inline-size: 0;
+	margin-inline-start: var(--semantic-dimension-space-gap-medium);
+	border-inline-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+}
+
+.dashboard[data-form="stacked"] .panes {
+	flex-direction: column;
+}
+
+.dashboard[data-form="stacked"] .artifact {
+	flex: none;
+}
+
+.dashboard:not([data-form="beside"]) .chat {
+	flex: 1;
+	margin-inline-start: 0;
+	border-inline-start: 0;
+}
+
+/* The transcript scrolls its own rows, so its box takes the panel's size and never its content's. */
+.conversation {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-inline-size: 0;
+	contain: size;
+}
+
+.invitation {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	max-inline-size: 22rem;
+	margin: auto;
+	padding: var(--semantic-dimension-space-padding-medium);
+	text-align: center;
+}
+
+.invitationTitle {
+	margin: 0;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-label);
+}
+
+.quiet {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.picker {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.items {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.item {
+	display: grid;
+	grid-template-columns: var(--semantic-dimension-size-icon) minmax(0, 1fr) auto;
+	align-items: center;
+	column-gap: var(--semantic-dimension-space-gap-small);
+	inline-size: 100%;
+	min-block-size: var(--semantic-dimension-size-large);
+	padding: var(--semantic-dimension-space-padding-x-small);
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: transparent;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+	cursor: pointer;
+}
+
+.item > svg {
+	grid-row: 1 / 3;
+}
+
+.item[aria-current] {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+
+.item:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+}
+
+@media (hover: hover) {
+	.item:hover {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
+}
+
+.itemName,
+.itemPlace {
+	grid-column: 2;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.itemPlace,
+.itemTime {
+	color: var(--semantic-color-text-secondary);
+}
+
+.itemTime {
+	grid-row: 1 / 3;
+	grid-column: 3;
+}

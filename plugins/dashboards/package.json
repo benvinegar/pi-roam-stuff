@@ -1,0 +1,42 @@
+{
+	"name": "@benvinegar/pi-roam-dashboards",
+	"version": "0.1.0",
+	"description": "Dashboards in the coding app's sidebar: each shows one widget, document or board large, with the agent that makes and changes it beside it.",
+	"keywords": [
+		"pi-roam-plugin"
+	],
+	"license": "MIT",
+	"type": "module",
+	"exports": {
+		"./contract": "./contract.ts"
+	},
+	"engines": {
+		"node": ">=26.15.1"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.12.0"
+	},
+	"scripts": {
+		"check": "tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
+		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"test/*.test.ts\""
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/benvinegar/pi-roam-stuff.git",
+		"directory": "plugins/dashboards"
+	},
+	"files": [
+		"*.ts",
+		"*.tsx",
+		"*.css",
+		"plugin.json",
+		"README.md",
+		"CHANGELOG.md"
+	],
+	"publishConfig": {
+		"access": "public"
+	},
+	"devDependencies": {
+		"@earendil-works/pi-roam": "1.12.0"
+	}
+}
