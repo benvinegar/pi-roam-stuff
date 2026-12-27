@@ -108,9 +108,10 @@ html [data-coding-app="desktop"] [data-coding-sidebar] [data-coding-rail-foot] {
 	padding-block-start: var(--cards-gap);
 }
 
-/* The sheets: a pane's body, and a page under the title row. */
+/* The sheets: a pane's body, and a page under the title row. A page with panes of its own (a dashboard) is no sheet
+ * round them: its panes are the sheets, as a session's are. */
 html [data-coding-app="desktop"] [data-pane-body],
-html [data-coding-app="desktop"] main [data-coding-title-row] + * {
+html [data-coding-app="desktop"] main [data-coding-title-row] + :not(:has([data-pane-layout])) {
 	background: var(--semantic-color-background-canvas);
 	border-radius: var(--semantic-dimension-radius-large);
 	box-shadow: var(--cards-lift);
@@ -118,26 +119,39 @@ html [data-coding-app="desktop"] main [data-coding-title-row] + * {
 	margin-inline: 0 var(--cards-gap);
 }
 
-html [data-coding-app="desktop"] main [data-coding-title-row] + * {
+html [data-coding-app="desktop"] main [data-coding-title-row] + :not(:has([data-pane-layout])) {
 	overflow-y: auto;
 }
 
 /* Under a title bar of its own (the Mac app), a page keeps the tabs' distance from it. */
-html [data-frame]:not([data-bar="row"]) [data-coding-app="desktop"] main [data-coding-title-row] + * {
+html [data-frame]:not([data-bar="row"])
+	[data-coding-app="desktop"]
+	main
+	[data-coding-title-row]
+	+ :not(:has([data-pane-layout])) {
 	margin-block-start: var(--cards-gap);
 }
 
-/* What a pane shows starts at one inset, wherever its own bar or list adds room. */
-html [data-pane-body] [data-coding-view]:not(:has([data-main-foot])) {
+/* What a pane shows starts at one inset, wherever its own bar or list adds room; also in the tabs beside a dashboard
+ * (the dashboards plugin's `data-dashboards-tab`). */
+html [data-pane-body] :is([data-coding-view], [data-dashboards-tab]):not(:has([data-main-foot])) {
 	padding: var(--cards-inset-top) var(--cards-inset) var(--cards-inset);
 }
 
-html [data-pane-body] [data-coding-view="side:pi.debug.session-info"]:not(:has([data-main-foot])) {
+html
+	[data-pane-body]
+	:is([data-coding-view="side:pi.debug.session-info"], [data-dashboards-tab="side:pi.debug.session-info"]):not(
+		:has([data-main-foot])
+	) {
 	padding-block-start: var(--cards-space-1);
 	padding-inline: calc(var(--cards-inset) - var(--semantic-dimension-space-padding-medium));
 }
 
-html [data-pane-body] [data-coding-view^="side:benv.projects."]:not(:has([data-main-foot])) {
+html
+	[data-pane-body]
+	:is([data-coding-view^="side:benv.projects."], [data-dashboards-tab^="side:benv.projects."]):not(
+		:has([data-main-foot])
+	) {
 	padding-inline: calc(var(--cards-inset) - var(--semantic-dimension-space-padding-small));
 }
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.1]
+
+- A page with panes of its own, such as a dashboard, is no longer a card round their cards.
+
 ## [0.2.0]
 
 - One spacing scale for the whole look (top of `directions/cards.css`): even gaps round the tabs, cards, sidebar and pages, one inset inside every pane.
