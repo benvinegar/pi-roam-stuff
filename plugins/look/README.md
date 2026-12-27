@@ -1,13 +1,23 @@
-# Pi looks
+# Cards look
 
-Three looks for Pi Roam, one stylesheet each, tried on Pi Roam 1.12.0. None is installed.
+Shows Pi's panes as rounded sheets on a tinted background, with pill tabs and soft shadows, in light and dark.
+With several panes open, the one with the keyboard has a blue tab.
 
-- `directions/calm.css`: the same layout with fainter lines, a darker sidebar and tab row, rounder corners, slightly warm greys.
-- `directions/cards.css`: panes as rounded sheets on a tinted background, tabs as pills.
-- `directions/ink.css`: a deep blue frame around a plain page.
+The look is `directions/cards.css`. After an edit, press **Apply** on Pi's Plugins page.
+To get Pi's own look back, turn off **Cards look** on the Plugins page. It sets no fonts.
 
-To make one a plugin, copy the set-up of `pi-roam-fonts` and import the stylesheet in `web.tsx`.
-They set no fonts, so they work beside that plugin.
+`directions/calm.css` and `directions/ink.css` are two other looks, not loaded. To use one, import it in `web.tsx`
+in place of `cards.css`.
 
-Colours and corners are Pi's design tokens. The rules on `data-*` markers rely on names Pi doesn't document:
-after an update of Pi, look at the sidebar, the tabs and the panes first.
+## After an update of Pi
+
+Colours and corners are Pi's design tokens. The rules on `data-*` markers rely on names Pi doesn't document
+(tried on Pi Roam 1.12.0): look at the sidebar, the tabs, the panes and the settings page first.
+
+## Develop
+
+```sh
+npm install --ignore-scripts
+npm run format
+npm run check
+```

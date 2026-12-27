@@ -13,8 +13,14 @@ html:root:root {
 	--semantic-color-background-fill-secondary: light-dark(oklch(96% 0.006 262), oklch(29.5% 0.013 265));
 	--semantic-color-background-fill-secondary-hover: light-dark(oklch(94% 0.008 262), oklch(32.5% 0.014 265));
 	--semantic-color-background-fill-secondary-active: light-dark(oklch(91.8% 0.01 262), oklch(36% 0.015 265));
-	--semantic-color-background-fill-ghost-neutral-hover: light-dark(oklch(30% 0.04 262 / 0.07), oklch(92% 0.02 262 / 0.08));
-	--semantic-color-background-fill-ghost-neutral-active: light-dark(oklch(30% 0.04 262 / 0.12), oklch(92% 0.02 262 / 0.14));
+	--semantic-color-background-fill-ghost-neutral-hover: light-dark(
+		oklch(30% 0.04 262 / 0.07),
+		oklch(92% 0.02 262 / 0.08)
+	);
+	--semantic-color-background-fill-ghost-neutral-active: light-dark(
+		oklch(30% 0.04 262 / 0.12),
+		oklch(92% 0.02 262 / 0.14)
+	);
 
 	/* Darker than Pi's in light, so the smallest text on the desk keeps 4.5:1. */
 	--semantic-color-text-secondary: light-dark(oklch(42% 0.014 262), oklch(77% 0.008 265));
@@ -56,6 +62,12 @@ html [data-coding-app] main [data-coding-title-row] {
 html [data-coding-splitter]:not(:hover, :focus-visible),
 html [data-pane-divider]:not(:hover, :focus-visible) {
 	background: transparent;
+}
+
+/* Folded, the sidebar draws a tab band and a line of its own at its top: that corner belongs to the desk too. */
+html:root:root [data-coding-app="desktop"] [data-coding-sidebar][data-collapsed] {
+	background: var(--cards-desk);
+	border-image: none;
 }
 
 /* The sheets: a pane's body, and a page under the title row. */
@@ -126,4 +138,32 @@ html [data-home-app] {
 html [data-app-tile] {
 	border-color: transparent;
 	box-shadow: var(--cards-lift);
+}
+
+/* The tabs on a phone: the same pills, drawn inside each tab so its touch target keeps its size. */
+html [data-coding-strip] {
+	--edge: transparent;
+	background: var(--cards-desk);
+	padding-inline-start: 0.25rem;
+}
+
+html [data-coding-strip] [data-coding-chip][data-active] {
+	background: transparent;
+}
+
+html [data-coding-strip] [data-coding-chip]::before {
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-full);
+	inset: 0.25rem 0.0625rem;
+	z-index: -1;
+}
+
+html [data-coding-strip] [data-coding-chip][data-active]::before {
+	background: var(--semantic-color-background-canvas);
+	border: 0;
+	box-shadow: var(--cards-lift);
+}
+
+html [data-coding-strip] [data-coding-chip] [role="tab"]:focus-visible {
+	border-radius: var(--semantic-dimension-radius-full);
 }
