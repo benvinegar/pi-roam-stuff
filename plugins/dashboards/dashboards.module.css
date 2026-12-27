@@ -18,80 +18,71 @@
 	gap: 0;
 }
 
-.dashboard {
+.dashboard,
+.panel {
 	display: flex;
 	flex: 1;
 	flex-direction: column;
-	gap: var(--semantic-dimension-space-gap-small);
 	min-block-size: 0;
 	min-inline-size: 0;
 }
 
-.bar {
-	display: flex;
-	flex: none;
-	align-items: center;
-	gap: var(--semantic-dimension-space-gap-x-small);
-}
-
-.name {
-	flex: 1;
-	margin: 0;
-	overflow: hidden;
-	min-inline-size: 0;
-	color: var(--semantic-color-text-primary);
-	font: var(--semantic-typography-ui-label);
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-/* The icon's panel is at the start, the chat at the end. */
+/* The icon's panel is at the start, this one at the end. */
 .dockEnd {
 	transform: scaleX(-1);
 }
 
-.panes {
-	display: flex;
-	flex: 1;
-	min-block-size: 0;
-	min-inline-size: 0;
-}
-
-.artifact {
+.artifact,
+.tab {
 	display: flex;
 	flex: 1;
 	flex-direction: column;
-	min-block-size: 0;
 	min-inline-size: 0;
-	overflow: auto;
-}
-
-.artifact[hidden] {
-	display: none;
+	min-block-size: 100%;
+	box-sizing: border-box;
+	padding: var(--semantic-dimension-space-padding-small)
+		var(--pane-inset, var(--semantic-dimension-space-padding-small));
 }
 
 .chat {
 	display: flex;
-	flex: 0 0 clamp(18rem, 34%, 26rem);
+	flex: 1;
+	flex-direction: column;
+	min-inline-size: 0;
+	block-size: 100%;
+}
+
+.phone {
+	display: flex;
+	flex: 1;
 	flex-direction: column;
 	min-block-size: 0;
-	min-inline-size: 0;
-	margin-inline-start: var(--semantic-dimension-space-gap-medium);
-	border-inline-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
 }
 
-.dashboard[data-form="stacked"] .panes {
-	flex-direction: column;
-}
+.phonePane {
+	--pane-inset: 0px;
 
-.dashboard[data-form="stacked"] .artifact {
-	flex: none;
-}
-
-.dashboard:not([data-form="beside"]) .chat {
+	display: flex;
 	flex: 1;
-	margin-inline-start: 0;
-	border-inline-start: 0;
+	flex-direction: column;
+	min-block-size: 0;
+	overflow: auto;
+}
+
+.phonePane[hidden] {
+	display: none;
+}
+
+.phoneHead {
+	display: flex;
+	flex: none;
+	justify-content: end;
+	padding-block-start: var(--semantic-dimension-space-padding-x-small);
+}
+
+.phonePane .artifact,
+.phonePane .tab {
+	min-block-size: 0;
 }
 
 /* The transcript scrolls its own rows, so its box takes the panel's size and never its content's. */

@@ -1,11 +1,12 @@
-// The conversation with a dashboard's agent, in the panel beside its artifact: the transcript and the composer Pi Roam's
-// own session view has, without its tabs.
+// The conversation with a dashboard's agent, the first tab beside its artifact: the transcript, the subagents and the composer Pi
+// Roam's own session view has.
 
 import { Skeleton } from "@earendil-works/elanor-react";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import { AgentConversation, SessionPresence } from "@earendil-works/pi-roam/v1/sessions";
 import { ErrorLine, NotAvailable, useHeld } from "@earendil-works/pi-roam/v1/web";
 import { useMainConversation } from "@earendil-works/pi-roam/v1/web/sessions";
+import { SubagentsBar } from "@earendil-works/pi-roam/v1/web/subagents";
 import {
 	AttachDrop,
 	type Quote,
@@ -53,11 +54,10 @@ export function Chat({ session, focus }: { readonly session: SessionId; readonly
 					onShown={onShown}
 					session={session}
 				/>
-				{writes ? (
-					<TranscriptDock>
-						<SessionComposer conversation={main} key={main} ref={composer} session={session} />
-					</TranscriptDock>
-				) : null}
+				<TranscriptDock>
+					<SubagentsBar session={session} />
+					{writes ? <SessionComposer conversation={main} key={main} ref={composer} session={session} /> : null}
+				</TranscriptDock>
 			</div>
 		</AttachDrop>
 	);
