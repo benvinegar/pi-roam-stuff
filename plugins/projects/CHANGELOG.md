@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0]
+
+- Threads follow up on the pull requests they open: failed checks, conflicts and reviews wake them. Switch it off in
+  Context.
+- Projects have a shared memory that agents and people add to.
+- Threads that change code get a git worktree and branch of their own.
+
 ## [0.3.0]
 
 - Threads are grouped by what they need: Ready for review, Waiting on you, Working, On hold, Idle. Groups fold.

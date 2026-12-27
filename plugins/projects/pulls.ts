@@ -3,11 +3,12 @@
 
 import { execFile } from "node:child_process";
 import type { PullState } from "./contract.ts";
+import type { PullNow } from "./news.ts";
 
 /** Where `gh` may be: an app started from the desktop has none of the shell's PATH. */
 const PLACES = ["gh", "/opt/homebrew/bin/gh", "/usr/local/bin/gh", "/home/linuxbrew/.linuxbrew/bin/gh"];
 
-const FIELDS = "state,isDraft,title,statusCheckRollup";
+const FIELDS = "state,isDraft,title,statusCheckRollup,headRefOid,mergeable,author,comments,reviews";
 const TIMEOUT_MS = 15_000;
 const TITLE_MAX = 300;
 
@@ -17,13 +18,18 @@ type Answer = {
 	readonly isDraft?: unknown;
 	readonly title?: unknown;
 	readonly statusCheckRollup?: unknown;
+	readonly headRefOid?: unknown;
+	readonly mergeable?: unknown;
+	readonly author?: unknown;
+	readonly comments?: unknown;
+	readonly reviews?: unknown;
 };
 
 /** The state of the pull request at `url` (one `PullUrl` takes), or `unknown`. */
-async function readPull(url: string): Promise<PullState> {
+async function readPull(url: string): Promise<PullNow> {
 	for (const program of PLACES) {
 		const answer = await run(program, ["pr", "view", url, "--json", FIELDS]);
-		if (answer.kind === "answered") return pullState(answer.text);
+		if (answer.kind === "answered") return pullNow(answer.text);
 		if (answer.kind === "failed") return UNKNOWN;
 	}
 	return UNKNOWN;
@@ -33,9 +39,9 @@ async function readPull(url: string): Promise<PullState> {
 const AT_ONCE = 6;
 
 /** The states of the pull requests at `urls`. */
-export async function readPulls(urls: readonly string[]): Promise<ReadonlyMap<string, PullState>> {
+export async function readPulls(urls: readonly string[]): Promise<ReadonlyMap<string, PullNow>> {
 	const left = [...urls];
-	const read = new Map<string, PullState>();
+	const read = new Map<string, PullNow>();
 	const next = async () => {
 		for (let url = left.shift(); url !== undefined; url = left.shift()) read.set(url, await readPull(url));
 	};
@@ -43,18 +49,23 @@ export async function readPulls(urls: readonly string[]): Promise<ReadonlyMap<st
 	return read;
 }
 
-const UNKNOWN: PullState = { state: "unknown", checks: "none", title: "" };
+const UNKNOWN: PullNow = {
+	is: { state: "unknown", checks: "none", title: "" },
+	head: "",
+	conflict: false,
+	said: undefined,
+};
 
-/** `gh`'s answer as a state. */
-export function pullState(text: string): PullState {
+/** `gh`'s answer, read. */
+export function pullNow(text: string): PullNow {
 	let answer: Answer;
 	try {
 		answer = JSON.parse(text) as Answer;
 	} catch {
 		return UNKNOWN;
 	}
-	const { state, isDraft, title, statusCheckRollup } = answer;
-	return {
+	const { state, isDraft, title, statusCheckRollup, headRefOid, mergeable, author, comments, reviews } = answer;
+	const is: PullState = {
 		state:
 			state === "MERGED"
 				? "merged"
@@ -68,6 +79,46 @@ export function pullState(text: string): PullState {
 		checks: checksOf(Array.isArray(statusCheckRollup) ? statusCheckRollup : []),
 		title: typeof title === "string" ? title.slice(0, TITLE_MAX) : "",
 	};
+	return {
+		is,
+		head: typeof headRefOid === "string" ? headRefOid : "",
+		conflict: mergeable === "CONFLICTING",
+		said: newestWord(loginOf(author), [...listOf(comments), ...listOf(reviews)]),
+	};
+}
+
+type Word = {
+	readonly author?: unknown;
+	readonly authorAssociation?: unknown;
+	readonly createdAt?: unknown;
+	readonly submittedAt?: unknown;
+};
+
+/** Who may write to a repository, as GitHub says how someone belongs to it. */
+const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
+
+/**
+ * The newest review or comment by someone trusted who isn't the pull request's author: threads answer there as that
+ * author, and must not wake themselves.
+ */
+function newestWord(author: string, words: readonly Word[]): PullNow["said"] {
+	return words
+		.flatMap((word) => {
+			const by = loginOf(word.author);
+			const at = word.submittedAt ?? word.createdAt;
+			if (typeof at !== "string" || by === "" || by === author) return [];
+			return TRUSTED.has(String(word.authorAssociation)) ? [{ at, by }] : [];
+		})
+		.sort((a, b) => b.at.localeCompare(a.at))[0];
+}
+
+function listOf(value: unknown): readonly Word[] {
+	return Array.isArray(value) ? value : [];
+}
+
+function loginOf(author: unknown): string {
+	const login = (author as { readonly login?: unknown } | null | undefined)?.login;
+	return typeof login === "string" ? login.slice(0, 100) : "";
 }
 
 const FAILED = new Set(["FAILURE", "ERROR", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED"]);

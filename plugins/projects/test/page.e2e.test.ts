@@ -27,7 +27,7 @@ const GH = `#!/bin/sh
 if [ "$2" = create ]; then echo "https://github.com/acme/films/pull/7"; exit; fi
 case "$3" in
 */pull/2?) echo '{"state":"MERGED","isDraft":false,"title":"Older work","statusCheckRollup":[]}' ;;
-*) echo '{"state":"OPEN","isDraft":false,"title":"Export comments","statusCheckRollup":[{"conclusion":"FAILURE"}]}' ;;
+*) echo '{"state":"OPEN","isDraft":false,"title":"Export comments","headRefOid":"abc1234def","statusCheckRollup":[{"conclusion":"FAILURE"}]}' ;;
 esac
 `;
 
@@ -35,6 +35,7 @@ beforeEach(async () => {
 	const bin = await mkdtemp(join(tmpdir(), "pi-projects-gh-"));
 	await writeFile(join(bin, "gh"), GH);
 	await chmod(join(bin, "gh"), 0o755);
+	process.env.BENV_PROJECTS_WATCH_MS = "1500";
 	process.env.PATH = `${bin}${delimiter}${process.env.PATH}`;
 	copy = await pluginCopy();
 	page = await openPage(
@@ -79,7 +80,7 @@ it("runs a project from its first message to a resolved thread", async () => {
 					code: 'const task = "Send comments to the agent."; let name = "It waited"; try { await tools.pi__subagents__tools__spawn({ name, task, once: true }); } catch (error) { if (String(error).includes("never waits")) name = "Export comments"; } return await tools.pi__subagents__tools__spawn({ name, task });',
 				}),
 				callAnswer("codemode", {
-					code: 'const here = (await tools.bash({ command: "mkdir -p films outside && echo one > notes.md && echo two > films/cut.txt && pwd" })).output.trim(); await tools.benv__projects__project__add_files({ paths: [here + "/films/cut.txt"] }); await tools.pi__markdown_documents__document__make({ name: "Film studio", markdown: "# Films" }); const png = "iVBORw0KGgoAAAANSUhEUgAAAKAAAABkCAIAAACO1KzYAAABD0lEQVR42u3cMQ0AIAxFwapjwRpeWNCEjnro0KG5hP0n79aG+HeX3zqv/Oz27IbQgIUGLDRgwIDtArYL2C5gwEIDFhqw0IDtArYL2C5gwEIDFhqw0IABtwKLNXsXMGChAQsNGDBgu4DtArYLGLDQgIUGLDRgu4DtArYLGLDQgIUGLDRgwL3AYrmqFBqw0IABA7YL2C5gu4ABCw1YaMBCA7YL2C5gu4ABCw1YaMBCAwYM2K5/suy6qrQLGLDQgIUGLDRgu4DtArYLGLDQgIUGLDRgu4DtArYLGLDQgIUGLLR/siC5qrQL2C5gu4ABCw1YaMBCA7YL2C5gu4ABCw1YaMBCAwYM2C5gu4ABCz16NwETKTm39+H1IwAAAABJRU5ErkJggg=="; await tools.bash({ command: "echo " + png + " | base64 -d > frame.png; gh pr create --fill" }); await tools.benv__projects__project__add_files({ paths: [here + "/frame.png"] }); for (const n of [21, 22, 23]) await tools.benv__projects__project__note({ line: "The export works", status: "ready", pull_request: "https://github.com/acme/films/pull/" + n });  return await tools.pi__things__workspace__ask({ question: "Should resolved comments be sent too?", choices: ["Yes", "No"] });',
+					code: 'const here = (await tools.bash({ command: "mkdir -p films outside && echo one > notes.md && echo two > films/cut.txt && pwd" })).output.trim(); await tools.benv__projects__project__add_files({ paths: [here + "/films/cut.txt"] }); await tools.benv__projects__project__remember({ line: "Films are 1080p" }); await tools.pi__markdown_documents__document__make({ name: "Film studio", markdown: "# Films" }); const png = "iVBORw0KGgoAAAANSUhEUgAAAKAAAABkCAIAAACO1KzYAAABD0lEQVR42u3cMQ0AIAxFwapjwRpeWNCEjnro0KG5hP0n79aG+HeX3zqv/Oz27IbQgIUGLDRgwIDtArYL2C5gwEIDFhqw0IDtArYL2C5gwEIDFhqw0IABtwKLNXsXMGChAQsNGDBgu4DtArYLGLDQgIUGLDRgu4DtArYLGLDQgIUGLDRgwL3AYrmqFBqw0IABA7YL2C5gu4ABCw1YaMBCA7YL2C5gu4ABCw1YaMBCAwYM2K5/suy6qrQLGLDQgIUGLDRgu4DtArYLGLDQgIUGLDRgu4DtArYLGLDQgIUGLLR/siC5qrQL2C5gu4ABCw1YaMBCA7YL2C5gu4ABCw1YaMBCAwYM2C5gu4ABCz16NwETKTm39+H1IwAAAABJRU5ErkJggg=="; await tools.bash({ command: "echo " + png + " | base64 -d > frame.png; gh pr create --fill" }); await tools.benv__projects__project__add_files({ paths: [here + "/frame.png"] }); for (const n of [21, 22, 23]) await tools.benv__projects__project__note({ line: "The export works", status: "ready", pull_request: "https://github.com/acme/films/pull/" + n });  return await tools.pi__things__workspace__ask({ question: "Should resolved comments be sent too?", choices: ["Yes", "No"] });',
 				}),
 				"The export works. I need one decision.",
 				"I started a thread for the export.",
@@ -126,6 +127,13 @@ it("runs a project from its first message to a resolved thread", async () => {
 	await browser.click("[data-projects-thread]");
 	await browser.settled("[data-projects-thread-view] [contenteditable='true']");
 	await shot("5-thread");
+	// The failed check of the pull request it opened reaches the thread by itself, once.
+	const heard =
+		"document.querySelector('[data-projects-thread-view]').textContent.split('Checks failed on your pull request').length - 1";
+	await browser.wait(`${heard} > 0`);
+	await browser.evaluate("new Promise((done) => setTimeout(done, 4000))");
+	assert.equal(await browser.evaluate(heard), 1);
+	await shot("5b-woken");
 	await browser.click('[data-projects-thread-view] [aria-label="Back to threads"]');
 	await browser.settled("[data-projects-thread]");
 	await browser.wait("document.querySelector('[data-projects-new-activity]') === null");
@@ -135,14 +143,19 @@ it("runs a project from its first message to a resolved thread", async () => {
 	// Context: the instructions, there again after a reload; the project's folder, what an agent added and made.
 	const toContext = async () => {
 		await browser.click('[data-projects-panel] [aria-pressed="false"]');
-		await browser.settled("[data-projects-instructions]");
+		await browser.settled('[data-projects-text="instructions"]');
 	};
 	const listed = (name: string, list = "files") =>
 		`[...document.querySelectorAll('[data-projects-${list}] [data-projects-item]')].some((e) => e.textContent.includes(${JSON.stringify(name)}))`;
 	await toContext();
 	for (const name of ["films", "notes.md", "cut.txt", "Film studio"]) await browser.wait(listed(name));
-	await browser.type("[data-projects-instructions]", "Ship inline comments");
+	await browser.type('[data-projects-text="instructions"]', "Ship inline comments");
 	// Saved by itself once the typing stops, the focus still in the field.
+	await browser.evaluate("new Promise((done) => setTimeout(done, 1500))");
+	// What an agent remembered, and a person's addition to it.
+	const memory = "document.querySelector('[data-projects-text=\"memory\"]')";
+	await browser.wait(`${memory}.value.includes('- Films are 1080p')`);
+	await browser.type("[data-projects-text='memory']", " and 24 fps");
 	await browser.evaluate("new Promise((done) => setTimeout(done, 1500))");
 	// A picture uploaded through the + menu's input gets a thumbnail.
 	await browser.evaluate(`(async () => {
@@ -173,8 +186,11 @@ it("runs a project from its first message to a resolved thread", async () => {
 	await browser.wait(listed("Film studio", "pinned"));
 	await shot("6-context");
 	await browser.reload();
-	await browser.settled("[data-projects-instructions]");
-	await browser.wait("document.querySelector('[data-projects-instructions]').value === 'Ship inline comments'");
+	await browser.settled('[data-projects-text="instructions"]');
+	await browser.wait(
+		"document.querySelector('[data-projects-text=\"instructions\"]').value === 'Ship inline comments'",
+	);
+	await browser.wait(`${memory}.value.includes('24 fps')`);
 	await browser.wait(listed("comparison.png"));
 	await browser.wait(listed("notes.md", "pinned"));
 	// Taken off the project again; what is in the folder has no such button.

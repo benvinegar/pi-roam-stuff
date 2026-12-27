@@ -5,6 +5,7 @@
 import {
 	agentTool,
 	arr,
+	bool,
 	contribute,
 	defineFacet,
 	forbidden,
@@ -39,9 +40,14 @@ import { samePin } from "./items.ts";
 import { projectsPlugin } from "./plugin.ts";
 import { NO_WAITING, projectPrompt, type ToolNames, waitsForThread } from "./prompt.ts";
 import { pullsIn } from "./pulls-in.ts";
+import { BRANCH_PATTERN, makeWorktree, removeWorktree } from "./worktrees.ts";
 
 const NOTE = agentTool(ProjectKind.name, "note");
 const ADD_FILES = agentTool(ProjectKind.name, "add-files");
+const REMEMBER = agentTool(ProjectKind.name, "remember");
+const EDIT_MEMORY = agentTool(ProjectKind.name, "edit-memory");
+const MAKE_WORKTREE = agentTool(ProjectKind.name, "make-worktree");
+const REMOVE_WORKTREE = agentTool(ProjectKind.name, "remove-worktree");
 
 const NAMES: ToolNames = {
 	spawn: agentTool(SubagentToolsKind.name, "spawn"),
@@ -50,6 +56,10 @@ const NAMES: ToolNames = {
 	ask: agentTool(Workspace.name, "ask"),
 	note: NOTE,
 	addFiles: ADD_FILES,
+	remember: REMEMBER,
+	editMemory: EDIT_MEMORY,
+	makeWorktree: MAKE_WORKTREE,
+	removeWorktree: REMOVE_WORKTREE,
 };
 
 export default defineFacet((host) => {
@@ -87,7 +97,10 @@ export default defineFacet((host) => {
 					const conversation = conversationKey(api.conversationId);
 					await chord(
 						async (ctx) =>
-							(await getThingWith(ProjectKind, project, "write", ctx)).addPulls({ conversation, pulls }, ctx),
+							(await getThingWith(ProjectKind, project, "write", ctx)).addPulls(
+								{ conversation, pulls, opened: true },
+								ctx,
+							),
 						context,
 					);
 				}
@@ -101,9 +114,14 @@ export default defineFacet((host) => {
 			const read = withTicks(project.ref, "read");
 			return {
 				description:
-					"This session's project: the line each thread shows in the person's list, and the project's files.",
+					"This session's project: the line each thread shows in the person's list, the project's files and shared memory, and worktrees for threads.",
 				hooks: [neverWait, pullsOpened],
-				tools: [noteTool(project.thing), addFilesTool(project.thing, locationOf)],
+				tools: [
+					noteTool(project.thing),
+					addFilesTool(project.thing, locationOf),
+					...memoryTools(project.thing),
+					...WORKTREE_TOOLS,
+				],
 				prompt: [
 					{
 						key: "project",
@@ -114,6 +132,7 @@ export default defineFacet((host) => {
 								main ? "orchestrator" : "thread",
 								{
 									instructions: read?.goal.value ?? "",
+									memory: read?.memory.value ?? "",
 									pins: (read?.pins.value ?? []).map(pinWords),
 									files: unpinned(read?.files.value ?? [], read?.pins.value ?? []).map(({ path }) => path),
 								},
@@ -190,3 +209,68 @@ function addFilesTool(
 		},
 	});
 }
+
+/** The shared memory's tools: a line more, and a correction. */
+function memoryTools(project: ProjectId) {
+	return [
+		defineTool({
+			name: REMEMBER,
+			description:
+				"Adds one line to the project's shared memory, which the orchestrator and every thread read: a decision, a " +
+				"requirement, a pitfall. Say it so that it stands alone.",
+			parameters: obj({ line: str({ min: 1, max: 1_000 }) }),
+			structuredOutputSchema: obj({}),
+			execute: async ({ line }, _api, context) => {
+				await chord(
+					async (ctx) => (await getThingWith(ProjectKind, project, "write", ctx)).remember({ line }, ctx),
+					context,
+				);
+				return answered({});
+			},
+		}),
+		defineTool({
+			name: EDIT_MEMORY,
+			description:
+				"Corrects the project's shared memory: replaces `old`, which must occur exactly once in it, by `new` (empty: drops it).",
+			parameters: obj({ old: str({ min: 1 }), new: str() }),
+			structuredOutputSchema: obj({}),
+			execute: async (change, _api, context) => {
+				await chord(
+					async (ctx) => (await getThingWith(ProjectKind, project, "write", ctx)).editMemory(change, ctx),
+					context,
+				);
+				return answered({});
+			},
+		}),
+	];
+}
+
+/** Worktrees on the machine the calling conversation works on. */
+const WORKTREE_TOOLS = [
+	defineTool({
+		name: MAKE_WORKTREE,
+		description:
+			"Makes a git worktree for one thread: a new branch from the remote's default branch, in a folder of its own. " +
+			"`repo` is a folder in the repository, on the machine you work on. Pass the answered `folder` as the thread's " +
+			"`location`. `fresh: false`: the remote couldn't be reached, so it starts from what was last fetched.",
+		parameters: obj({ repo: str({ min: 1 }), branch: str({ min: 1, max: 120, pattern: BRANCH_PATTERN }) }),
+		structuredOutputSchema: obj({ folder: str(), base: str(), fresh: bool() }),
+		execute: async ({ repo, branch }, { env }, context) => {
+			if (env === undefined) throw forbidden("projects: you work on no machine");
+			return answered(await makeWorktree(env, repo, branch, context));
+		},
+	}),
+	defineTool({
+		name: REMOVE_WORKTREE,
+		description:
+			"Removes a worktree made for a thread, once its work is merged or dropped. Refused while it holds uncommitted " +
+			"changes; its branch stays.",
+		parameters: obj({ folder: str({ min: 1 }) }),
+		structuredOutputSchema: obj({}),
+		execute: async ({ folder }, { env }, context) => {
+			if (env === undefined) throw forbidden("projects: you work on no machine");
+			await removeWorktree(env, folder, context);
+			return answered({});
+		},
+	}),
+];

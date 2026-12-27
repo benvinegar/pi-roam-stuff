@@ -83,6 +83,35 @@ export type PullState = Static<typeof PullState>;
 export const Pulls = map(obj({ is: PullState, at: int<EpochMs>({ min: 0 }) }));
 export type Pulls = Static<typeof Pulls>;
 
+/** The longest shared memory: all of it is in every request of the project's agents. */
+export const MEMORY_MAX = 12_000;
+
+/** What the thread that opened a pull request was last told of it: the commit of each, the time of the newest word. */
+export const Watched = obj({
+	conversation: ConversationKey,
+	failed: str(),
+	conflict: str(),
+	said: str(),
+	/** How often failed checks and conflicts woke the thread. */
+	wakes: int({ min: 0 }),
+});
+export type Watched = Static<typeof Watched>;
+
+/** The pull requests threads opened, by address. */
+export const Watch = map(Watched);
+export type Watch = Static<typeof Watch>;
+
+/** One piece of news for a thread; `mark` says which, so it is told once: a commit, or a time. */
+export const News = obj({
+	url: PullUrl,
+	conversation: ConversationKey,
+	kind: oneOf("failed", "conflict", "said"),
+	mark: str(),
+	by: str({ max: 200 }),
+	wake: opt(int({ min: 1 })),
+});
+export type News = Static<typeof News>;
+
 /** How many files a project keeps, the newest, and how many one call adds. */
 export const FILES_KEPT = 200;
 export const FILES_AT_ONCE = 50;
@@ -116,6 +145,8 @@ export const ProjectKind = projectsPlugin.thing("project", {
 		pins: arr(Pin),
 		outputs: Outputs,
 		pulls: Pulls,
+		memory: str({ max: MEMORY_MAX }),
+		reacts: bool(),
 	},
 	methods: {
 		setGoal: method(obj({ goal: str({ max: GOAL_MAX }) })),
@@ -125,8 +156,21 @@ export const ProjectKind = projectsPlugin.thing("project", {
 		),
 		/** Adds files or folders, as what thread `conversation` made when given; one there already moves to the end. */
 		addFiles: method(obj({ files: arr(ProjectFile, { max: FILES_AT_ONCE }), conversation: opt(ConversationKey) })),
-		/** Adds pull requests a thread opened or works on. */
-		addPulls: method(obj({ conversation: ConversationKey, pulls: arr(PullUrl, { max: PULLS_KEPT }) })),
+		/** Adds pull requests a thread works on; of those it `opened` it hears (`Watch`). */
+		addPulls: method(
+			obj({ conversation: ConversationKey, pulls: arr(PullUrl, { max: PULLS_KEPT }), opened: opt(bool()) }),
+		),
+		/** Adds a line to the shared memory. */
+		remember: method(obj({ line: str({ min: 1, max: 1_000 }) })),
+		/** Replaces the one place `old` occurs in the shared memory. */
+		editMemory: method(obj({ old: str({ min: 1 }), new: str() })),
+		/** Writes the memory a person edited from `was`; lines added meanwhile stay, any other change refuses it. */
+		setMemory: method(obj({ memory: str({ max: MEMORY_MAX }), was: str({ max: MEMORY_MAX }) })),
+		/** Whether threads hear of their pull requests. */
+		setReacts: method(obj({ reacts: bool() })),
+		/** What is new on GitHub for the threads that opened pull requests, and that a thread was told of it. */
+		pullNews: method(obj({}), arr(News)),
+		newsTold: method(obj({ news: News })),
 		/** Asks GitHub again for the pull requests not asked for in the last minute; merged ones stay as they are. */
 		refreshPulls: method(obj({})),
 		/** Takes a file off the project (and off its pins); the file itself stays. */
@@ -137,19 +181,19 @@ export const ProjectKind = projectsPlugin.thing("project", {
 	ticks: {
 		read: {
 			label: messages.message("tickRead"),
-			gives: ["goal", "notes", "files", "pins", "outputs", "pulls", "refreshPulls"],
+			gives: ["goal", "notes", "files", "pins", "outputs", "pulls", "refreshPulls", "memory", "reacts"],
 			atLeast: viewer,
 		},
 		write: {
 			label: messages.message("tickNote"),
 			for: "agents",
-			gives: ["read", "setNote", "addFiles", "addPulls"],
+			gives: ["read", "setNote", "addFiles", "addPulls", "remember", "editMemory", "pullNews", "newsTold"],
 			atLeast: participant,
 		},
 		edit: {
 			label: messages.message("tickEdit"),
 			for: "people",
-			gives: ["read", "setGoal", "addFiles", "removeFile", "setPin"],
+			gives: ["read", "setGoal", "addFiles", "removeFile", "setPin", "setMemory", "setReacts"],
 			atLeast: editor,
 		},
 	},
@@ -166,6 +210,13 @@ export const ProjectSessions = projectsPlugin.selection("sessions", {
 	kinds: [SessionWorkspace],
 	depth: "below",
 	where: marked(Listed, true),
+	sort: [{ by: "touchedAt", dir: "desc" }],
+});
+
+/** Every project of the Pi: what the server's watch of pull requests goes through. */
+export const Projects = projectsPlugin.selection("projects", {
+	kinds: [ProjectKind],
+	depth: "everything",
 	sort: [{ by: "touchedAt", dir: "desc" }],
 });
 

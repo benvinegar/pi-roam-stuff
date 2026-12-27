@@ -18,10 +18,18 @@ orchestrator, which splits the work into threads. The threads are the session's 
 - **Ways to begin**, under a new project's empty chat. Each puts a first message in the composer for you to change.
 - **Context**, the panel's other tab:
   - **Instructions** the orchestrator and all threads follow.
+  - **Memory**, which the orchestrator and all threads read and add to: decisions, requirements, pitfalls. You can edit
+    it too.
+  - **Follow up on pull requests**, on at first (below).
   - **Pinned** files and artifacts, which they are told to read first. Drag a row or a file from your computer there, or
     press a row's pin.
   - **All files**: the project's folder, artifacts, files agents added, and what you add with **+** or by dropping it.
     A folder Pi made for the project lists its files; any other folder, such as a repository, is one row.
+- **Threads that follow up on their pull requests.** Every two minutes Pi looks at the open pull requests that threads
+  opened with `gh pr create`. When checks fail, the branch conflicts, or someone who can write to the repository reviews
+  or comments, the thread that opened it is told and goes on working.
+- **A worktree per thread.** The orchestrator gives each thread that changes code its own branch and folder, under
+  `~/.pi-projects`, so threads never write over each other.
 - **Instructions for the agents.** The orchestrator is told to give work to threads and stay free to talk, and calls
   that would make it wait for a thread are refused. Threads are
   told to keep their line in the list current and to ask you when only you can decide.
@@ -31,7 +39,8 @@ To turn an existing session into a project, open **Threads** from its **+** menu
 ## For agents
 
 `benv__projects__project__note({ line, status?, pull_request? })` sets the line the calling thread shows in the list, and
-`benv__projects__project__add_files({ paths })` puts files into Context. Both exist only in a project's session.
+`benv__projects__project__add_files({ paths })` puts files into Context. `remember` and `edit_memory` change the shared memory;
+`make_worktree` and `remove_worktree` give a thread a branch and folder of its own. They exist only in a project's session.
 
 ## Good to know
 
@@ -39,6 +48,10 @@ To turn an existing session into a project, open **Threads** from its **+** menu
 - Pull requests are found when a thread runs `gh pr create`, or named by the thread. Their state is read with the GitHub
   CLI (`gh`) signed in on the machine Pi runs on, at most once a minute while the panel is open. Without `gh`, only the
   number shows.
+- Failed checks and conflicts of one pull request wake its thread at most five times. Comments by the pull request's
+  author, by bots and by people who can't write to the repository never do: anyone may write on a public repository, and
+  a thread has your machine's tools. To steer a thread yourself, write to it in Pi.
+- Pull requests are followed only while Pi is running.
 - Adding a file doesn't copy it. Removing it from the project leaves the file where it is.
 - An artifact shows when it was created: Pi doesn't say when one was last edited.
 - This is separate from Pi's own projects, which are folders that sessions start in.

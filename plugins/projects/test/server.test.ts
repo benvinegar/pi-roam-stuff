@@ -31,3 +31,16 @@ it("lets an Editor set the goal, and a Viewer only read it", async () => {
 		assert.equal(ref.setGoal, undefined);
 	});
 });
+
+it("keeps lines added while a person edits the memory, and refuses to overwrite any other change", async () => {
+	const ann = await k.person("Ann");
+	const project = await k.thingIn(k.pi);
+	await k.role(k.pi, project, { kind: "person", person: ann.person }, "editor");
+	await k.holding(ann, k.pi, project, async (ref, ctx) => {
+		await ref.setMemory!({ memory: "- Use bun", was: "" }, ctx);
+		// Edited from the empty memory while the line above came in.
+		await ref.setMemory!({ memory: "Films. ", was: "" }, ctx);
+		await until(ref.memory!, (memory) => memory === "Films. - Use bun", within("both", ctx));
+		await assert.rejects(ref.setMemory!({ memory: "- Use npm", was: "- Use node" }, ctx));
+	});
+});

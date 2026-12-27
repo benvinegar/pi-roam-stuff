@@ -5,7 +5,7 @@ import type { EpochMs } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import type { SubagentRow } from "@earendil-works/pi-roam/v1/sessions";
 import { projectPrompt, waitsForThread } from "../prompt.ts";
-import { pullState } from "../pulls.ts";
+import { pullNow } from "../pulls.ts";
 import { pullsIn } from "../pulls-in.ts";
 import { pullGroups, threadGroups } from "../threads.ts";
 
@@ -36,7 +36,18 @@ const source = {
 		["7", "An old question"],
 	]),
 };
-const tools = { spawn: "spawn", send: "send", stop: "stop", ask: "ask", note: "note", addFiles: "add" };
+const tools = {
+	spawn: "spawn",
+	send: "send",
+	stop: "stop",
+	ask: "ask",
+	note: "note",
+	addFiles: "add",
+	remember: "remember",
+	editMemory: "edit",
+	makeWorktree: "make",
+	removeWorktree: "remove",
+};
 
 const names = (group: "needs" | "failed" | "working" | "idle" | "resolved", query?: string) =>
 	threadGroups(source, query)
@@ -58,13 +69,13 @@ it("shows the question over the note, and searches both names and lines", () => 
 });
 
 it("tells the two roles apart, and adds what a person gave the project only when there is some", () => {
-	const nothing = { instructions: " ", pins: [], files: [] };
+	const nothing = { instructions: " ", memory: "", pins: [], files: [] };
 	assert.match(projectPrompt("orchestrator", nothing, tools), /you are its orchestrator/);
 	assert.doesNotMatch(projectPrompt("orchestrator", nothing, tools), /as a person wrote them|Pinned in|Also added/);
-	const context = { instructions: "Ship it", pins: ["/w/brief.md"], files: ["/w/a.png"] };
+	const context = { instructions: "Ship it", memory: "- Use bun", pins: ["/w/brief.md"], files: ["/w/a.png"] };
 	assert.match(
 		projectPrompt("thread", context, tools),
-		/You are a thread[\s\S]*Ship it[\s\S]*Pinned[\s\S]*- \/w\/brief\.md[\s\S]*- \/w\/a\.png$/,
+		/You are a thread[\s\S]*Ship it[\s\S]*- Use bun[\s\S]*Pinned[\s\S]*- \/w\/brief\.md[\s\S]*- \/w\/a\.png$/,
 	);
 });
 
@@ -112,7 +123,7 @@ it("finds the pull request gh opened, and no other address", () => {
 });
 
 it("reads GitHub's answer, whatever it holds", () => {
-	const of = (answer: object) => pullState(JSON.stringify(answer));
+	const of = (answer: object) => pullNow(JSON.stringify(answer)).is;
 	assert.deepEqual(of({ state: "OPEN", isDraft: false, title: "A", statusCheckRollup: [{ conclusion: "SUCCESS" }] }), {
 		state: "open",
 		checks: "passed",
@@ -128,5 +139,5 @@ it("reads GitHub's answer, whatever it holds", () => {
 		"failed",
 	);
 	assert.equal(of({ state: "MERGED" }).state, "merged");
-	assert.equal(pullState("not json").state, "unknown");
+	assert.equal(pullNow("not json").is.state, "unknown");
 });
