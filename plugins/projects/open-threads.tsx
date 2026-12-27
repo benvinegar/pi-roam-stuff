@@ -1,4 +1,4 @@
-// Opens the threads panel beside a project's conversation the first time the person sees it on this device, without
+// Opens the project panel beside a project's conversation the first time the person sees it on this device, without
 // taking the focus. Closed after that, it stays closed: the area's "+" menu has it. Draws nothing.
 
 import { bool, type SessionId } from "@earendil-works/pi-roam/v1";

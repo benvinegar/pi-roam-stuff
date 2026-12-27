@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.0]
+
+- The panel beside the conversation is called Project, as it holds more than the threads.
+- The machines threads run on have their own tab, Machines, beside Threads and Context. The gear keeps the other settings.
+- Custom views: **+** after the tabs adds a tab that shows one artifact, whole. Pin one yourself or ask Pi to make it.
+- Context and Machines show everything again: Instructions, Memory, the place to pin and each machine's settings are open,
+  and only a long text is cut, with **Show more**.
+- A tall picture's thumbnail shows its top, not its middle, which on a phone's screenshot was often empty.
+
 ## [0.6.0]
 
 - A quieter Context: Instructions and Memory are a line each until opened, and pinned files show once.

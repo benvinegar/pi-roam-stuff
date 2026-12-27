@@ -2,16 +2,15 @@
 // each the artifact's own view shrunk to a picture, drawn once its card comes into sight, its name and its age.
 
 import type { SessionId, ThingId } from "@earendil-works/pi-roam/v1";
-import { HostedView, useKindIcon, useMessages, useRegistry, useSelection } from "@earendil-works/pi-roam/v1/web";
-import { ThingPages } from "@earendil-works/pi-roam/v1/web/kit";
+import { HostedView, useKindIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type ComponentType, useEffect, useRef, useState } from "react";
-import { SessionItems } from "./contract.ts";
 import { Heading } from "./heading.tsx";
 import { messages } from "./messages.ts";
 import styles from "./projects.module.css";
 import { useSeenItems } from "./seen.ts";
+import { useArtifacts } from "./use-artifacts.ts";
 
 /** How many draw their own view, the newest: each is a live view. */
 const DRAWN = 8;
@@ -29,16 +28,12 @@ export function Artifacts({
 	readonly onFold: () => void;
 }) {
 	const { t } = useMessages(messages);
-	const items = useSelection(SessionItems, { workspace: session });
-	const pages = useRegistry(ThingPages);
+	const items = useArtifacts(session);
 	const iconOf = useKindIcon();
 	const side = useSessionSide();
 	const [seen, see] = useSeenItems(session);
 	if (items.kind !== "ready" || side === undefined) return null;
-	const rows = items.rows.filter(({ kind }) => {
-		const page = pages?.get(kind)?.value;
-		return page !== undefined && page.views.length > 0 && page.configuration !== true;
-	});
+	const { rows } = items;
 	if (rows.length === 0) return null;
 	return (
 		<section aria-label={t("artifacts")} className={styles.group} data-projects-artifacts="">
@@ -48,7 +43,7 @@ export function Artifacts({
 			{folded ? null : (
 				<div className={styles.artifacts}>
 					{rows.map((row, at) => {
-						// Every row of this Selection that has a thing's page is a thing.
+						// Every row of this list has a thing's page, so it is a thing.
 						const thing = row.row as ThingId;
 						return (
 							<button

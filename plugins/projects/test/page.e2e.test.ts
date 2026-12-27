@@ -10,6 +10,7 @@ import { afterEach, beforeEach, it } from "node:test";
 import {
 	BACKGROUND_CONTEXT as context,
 	idOf,
+	type KindName,
 	PI_WORKSPACE,
 	ThingsList,
 	until,
@@ -22,6 +23,7 @@ import {
 	type OpenedPage,
 	openPage,
 	owner,
+	PHONE,
 	TEST_MODEL_PROVIDER,
 	testModelProvider,
 } from "@earendil-works/pi-roam/v1/testing";
@@ -89,7 +91,7 @@ it("runs a project from its first message to a resolved thread", async () => {
 					code: 'const task = "Send comments to the agent."; let name = "It waited"; try { await tools.pi__subagents__tools__spawn({ name, task, once: true }); } catch (error) { if (String(error).includes("never waits")) name = "Export comments"; } return await tools.pi__subagents__tools__spawn({ name, task });',
 				}),
 				callAnswer("codemode", {
-					code: 'const here = (await tools.bash({ command: "mkdir -p films outside && echo one > notes.md && echo two > films/cut.txt && pwd" })).output.trim(); await tools.benv__projects__project__add_files({ paths: [here + "/films/cut.txt"] }); await tools.benv__projects__project__remember({ line: "Films are 1080p" }); await tools.bash({ command: "git init -q repo && cd repo && git -c user.name=T -c user.email=t@t commit -qm one --allow-empty" }); const tree = await tools.benv__projects__project__make_worktree({ repo: here + "/repo", branch: "t" + Date.now() + Math.floor(Math.random() * 1e6) }); const now = (await tools.bash({ command: "pwd" })).output.trim(); await tools.benv__projects__project__remove_worktree({ folder: tree.folder }); const back = (await tools.bash({ command: "pwd" })).output.trim(); if (now === tree.folder && back.endsWith("/repo")) await tools.benv__projects__project__remember({ line: "A thread moved" }); await tools.pi__markdown_documents__document__make({ name: "Film studio", markdown: "# Films" }); const png = "iVBORw0KGgoAAAANSUhEUgAAAKAAAABkCAIAAACO1KzYAAABD0lEQVR42u3cMQ0AIAxFwapjwRpeWNCEjnro0KG5hP0n79aG+HeX3zqv/Oz27IbQgIUGLDRgwIDtArYL2C5gwEIDFhqw0IDtArYL2C5gwEIDFhqw0IABtwKLNXsXMGChAQsNGDBgu4DtArYLGLDQgIUGLDRgu4DtArYLGLDQgIUGLDRgwL3AYrmqFBqw0IABA7YL2C5gu4ABCw1YaMBCA7YL2C5gu4ABCw1YaMBCAwYM2K5/suy6qrQLGLDQgIUGLDRgu4DtArYLGLDQgIUGLDRgu4DtArYLGLDQgIUGLLR/siC5qrQL2C5gu4ABCw1YaMBCA7YL2C5gu4ABCw1YaMBCAwYM2C5gu4ABCz16NwETKTm39+H1IwAAAABJRU5ErkJggg=="; await tools.bash({ command: "echo " + png + " | base64 -d > frame.png; gh pr create --fill" }); await tools.benv__projects__project__add_files({ paths: [here + "/frame.png"] }); for (const n of [21, 22, 23]) await tools.benv__projects__project__note({ line: "The export works", status: "ready", pull_request: "https://github.com/acme/films/pull/" + n });  return await tools.pi__things__workspace__ask({ question: "Should resolved comments be sent too?", choices: ["Yes", "No"] });',
+					code: 'const here = (await tools.bash({ command: "mkdir -p films outside && echo one > notes.md && echo two > films/cut.txt && pwd" })).output.trim(); await tools.benv__projects__project__add_files({ paths: [here + "/films/cut.txt"] }); await tools.benv__projects__project__remember({ line: "Films are 1080p" }); await tools.bash({ command: "git init -q repo && cd repo && git -c user.name=T -c user.email=t@t commit -qm one --allow-empty" }); const tree = await tools.benv__projects__project__make_worktree({ repo: here + "/repo", branch: "t" + Date.now() + Math.floor(Math.random() * 1e6) }); const now = (await tools.bash({ command: "pwd" })).output.trim(); await tools.benv__projects__project__remove_worktree({ folder: tree.folder }); const back = (await tools.bash({ command: "pwd" })).output.trim(); if (now === tree.folder && back.endsWith("/repo")) await tools.benv__projects__project__remember({ line: "A thread moved" }); const doc = await tools.pi__markdown_documents__document__make({ name: "Film studio", markdown: "# Films" }); await tools.benv__projects__project__show_artifact({ artifact: doc.document }); const png = "iVBORw0KGgoAAAANSUhEUgAAAKAAAABkCAIAAACO1KzYAAABD0lEQVR42u3cMQ0AIAxFwapjwRpeWNCEjnro0KG5hP0n79aG+HeX3zqv/Oz27IbQgIUGLDRgwIDtArYL2C5gwEIDFhqw0IDtArYL2C5gwEIDFhqw0IABtwKLNXsXMGChAQsNGDBgu4DtArYLGLDQgIUGLDRgu4DtArYLGLDQgIUGLDRgwL3AYrmqFBqw0IABA7YL2C5gu4ABCw1YaMBCA7YL2C5gu4ABCw1YaMBCAwYM2K5/suy6qrQLGLDQgIUGLDRgu4DtArYLGLDQgIUGLDRgu4DtArYLGLDQgIUGLLR/siC5qrQL2C5gu4ABCw1YaMBCA7YL2C5gu4ABCw1YaMBCAwYM2C5gu4ABCz16NwETKTm39+H1IwAAAABJRU5ErkJggg=="; await tools.bash({ command: "echo " + png + " | base64 -d > frame.png; gh pr create --fill" }); await tools.benv__projects__project__add_files({ paths: [here + "/frame.png"] }); for (const n of [21, 22, 23]) await tools.benv__projects__project__note({ line: "The export works", status: "ready", pull_request: "https://github.com/acme/films/pull/" + n });  return await tools.pi__things__workspace__ask({ question: "Should resolved comments be sent too?", choices: ["Yes", "No"] });',
 				}),
 				"The export works. I need one decision.",
 				"I started a thread for the export.",
@@ -109,6 +111,10 @@ it("runs a project from its first message to a resolved thread", async () => {
 	await browser.settled("[data-projects-panel]");
 	await browser.settled("[data-projects-row]");
 	await shot("3-empty-project");
+	assert.match(
+		await browser.evaluate("[...document.querySelectorAll('[role=\"tab\"]')].map((e) => e.textContent).join()"),
+		/Project/,
+	);
 	// Ways to begin, gone once something was asked; the empty panel says what will show there.
 	await browser.settled("[data-projects-no-threads]");
 	await browser.settled("[data-projects-starters] button");
@@ -160,9 +166,6 @@ it("runs a project from its first message to a resolved thread", async () => {
 	// Context: the instructions, there again after a reload; the project's folder, what an agent added and made.
 	const toContext = async () => {
 		await browser.click('[data-projects-panel] [aria-pressed="false"]');
-		for (const text of ["instructions", "memory"])
-			if (await browser.evaluate(`document.querySelector('[data-projects-text="${text}"]') === null`))
-				await browser.click(`[data-projects-open="${text}"]`);
 		await browser.settled('[data-projects-text="instructions"]');
 	};
 	const listed = (name: string, list = "files") =>
@@ -193,12 +196,27 @@ it("runs a project from its first message to a resolved thread", async () => {
 	})()`);
 	await browser.wait(listed("comparison.png"));
 	await browser.wait("document.querySelector('[data-projects-thumbnail=\"drawn\"]') !== null");
+	// A tall one shows its top.
+	await browser.evaluate(`(async () => {
+		const canvas = Object.assign(document.createElement("canvas"), { width: 100, height: 400 });
+		const pen = canvas.getContext("2d");
+		pen.fillStyle = "#000"; pen.fillRect(0, 0, 100, 400);
+		pen.fillStyle = "#f00"; pen.fillRect(0, 0, 100, 50);
+		const data = new DataTransfer();
+		data.items.add(new File([await new Promise((done) => canvas.toBlob(done))], "tall.png", { type: "image/png" }));
+		const input = document.querySelector("[data-projects-upload]");
+		input.files = data.files;
+		input.dispatchEvent(new Event("change", { bubbles: true }));
+	})()`);
+	await browser.wait(
+		"[...document.querySelectorAll('[data-projects-item]')].find((e) => e.textContent.includes('tall.png'))?.querySelector('[data-projects-thumbnail=\"drawn\"] canvas')?.getContext('2d').getImageData(36, 4, 1, 1).data[0] > 200",
+	);
 	// Pinned by its button, and by a drag onto the zone.
 	await browser.evaluate(
 		"[...document.querySelectorAll('[data-projects-pin=\"all\"]')].find((e) => e.getAttribute('aria-label') === 'Pin notes.md').click()",
 	);
 	await browser.wait(listed("notes.md", "pinned"));
-	// The place to drop on shows only while something is dragged.
+	// With something pinned, the place to drop on shows only while something is dragged.
 	assert.equal(await browser.evaluate("document.querySelector('[data-projects-drop]')"), null);
 	await browser.evaluate(`(() => {
 		window.dragged = new DataTransfer();
@@ -212,17 +230,13 @@ it("runs a project from its first message to a resolved thread", async () => {
 	);
 	await browser.wait(listed("Film studio", "pinned"));
 	await shot("6-context");
-	// Folded, each text is a line that says how it starts.
-	await browser.click('[data-projects-open="instructions"]');
-	await browser.click('[data-projects-open="memory"]');
-	await browser.wait(
-		"document.querySelector('[data-projects-open=\"instructions\"]').textContent.includes('Ship inline comments')",
-	);
-	await shot("6b-folded");
+	// A long text is cut until asked for whole.
+	await browser.type("[data-projects-text='memory']", "\nA line of memory".repeat(40));
+	await browser.click('[data-projects-whole="memory"]');
+	await browser.wait("document.querySelector('[data-projects-whole=\"memory\"]').textContent === 'Show less'");
+	await browser.evaluate("new Promise((done) => setTimeout(done, 1500))");
 	await browser.reload();
-	await browser.settled('[data-projects-open="instructions"]');
-	await browser.click('[data-projects-open="instructions"]');
-	await browser.click('[data-projects-open="memory"]');
+	await browser.settled('[data-projects-text="instructions"]');
 	await browser.wait(
 		"document.querySelector('[data-projects-text=\"instructions\"]').value === 'Ship inline comments'",
 	);
@@ -238,7 +252,105 @@ it("runs a project from its first message to a resolved thread", async () => {
 		await browser.evaluate("document.querySelector('[aria-label=\"Remove notes.md from the project\"]')"),
 		null,
 	);
-	await browser.click('[data-projects-panel] [aria-pressed="false"]');
+	// Custom views: those the two agents showed their documents in, and one a person adds, still empty.
+	const tabs = "[...document.querySelectorAll('[data-projects-tab=\"view\"]')].map((e) => e.textContent).join()";
+	await browser.wait(`${tabs} === 'Film studio,Film studio'`);
+	await browser.click("[data-projects-add-tab]");
+	await browser.click("[data-projects-add-view]");
+	await browser.settled('[data-projects-view="empty"]');
+	await browser.wait(`${tabs} === 'Film studio,Film studio,Custom view'`);
+	await shot("6c-empty-view");
+	// Ask Pi leaves a request in the composer, unsent.
+	await browser.click("[data-projects-view-ask]");
+	const composer = "document.querySelector('[data-coding-session] [contenteditable=\"true\"]')";
+	await browser.wait(`${composer}?.textContent.includes('Make an artifact for this project')`);
+	await shot("6d-ask-pi");
+	await browser.click("[data-projects-view-pick]");
+	await browser.settled('[data-projects-pick="Film studio"]');
+	await shot("6e-pick-artifact");
+	await browser.click('[data-projects-pick="Film studio"]');
+	await browser.wait("document.querySelector('[data-projects-view=\"shown\"]')?.textContent.includes('Films')");
+	await browser.wait(`${tabs} === 'Film studio,Film studio,Film studio'`);
+	await browser.click("[data-projects-view-options]");
+	await browser.click('[data-projects-view-act="rename"]');
+	await browser.settled("[data-projects-rename-view] input");
+	await browser.evaluate(
+		"(() => { const field = document.querySelector('[data-projects-rename-view] input'); field.focus(); field.select(); document.execCommand('insertText', false, 'Cutting room'); })()",
+	);
+	await browser.enter();
+	await browser.wait(`${tabs} === 'Film studio,Film studio,Cutting room'`);
+	await browser.reload();
+	await browser.settled('[data-projects-view="shown"]');
+	await browser.wait(`${tabs} === 'Film studio,Film studio,Cutting room'`);
+	await browser.evaluate("new Promise((done) => setTimeout(done, 600))");
+	await shot("6f-view");
+	// On a phone the tabs scroll, the chosen one in sight and the buttons still there.
+	await browser.size(PHONE);
+	const toPanel = async () => {
+		await browser.evaluate(
+			"[...document.querySelectorAll('[role=\"tab\"]')].find((e) => e.textContent.includes('Project')).click()",
+		);
+		await browser.settled("[data-projects-gear]");
+	};
+	await toPanel();
+	await browser.settled('[data-projects-view="shown"]');
+	await browser.evaluate("new Promise((done) => setTimeout(done, 600))");
+	await shot("6g-view-phone");
+	assert.equal(
+		await browser.evaluate(
+			"(() => { const tabs = document.querySelector('[data-projects-tabs]'); return tabs.lastElementChild.getBoundingClientRect().right <= tabs.getBoundingClientRect().right + 1; })()",
+		),
+		true,
+		"the whole tab",
+	);
+	assert.equal(
+		await browser.evaluate(
+			"(() => { const gear = document.querySelector('[data-projects-gear]')?.getBoundingClientRect(); return gear !== undefined && gear.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth; })()",
+		),
+		true,
+	);
+	// Ask Pi there leaves the panel for the conversation, whose composer takes the request once it shows.
+	await browser.click("[data-projects-add-tab]");
+	await browser.click("[data-projects-add-view]");
+	await browser.click("[data-projects-view-ask]");
+	await browser.wait(
+		`${composer}?.checkVisibility() && ${composer}.textContent.split('Make an artifact').length === 3`,
+	);
+	await toPanel();
+	await browser.settled('[data-projects-view="empty"]');
+	await browser.click("[data-projects-view-options]");
+	await browser.click('[data-projects-view-act="remove"]');
+	await browser.wait(`${tabs} === 'Film studio,Film studio,Cutting room'`);
+	await browser.evaluate("[...document.querySelectorAll('[data-projects-tab=\"view\"]')].at(-1).click()");
+	await browser.size(DESKTOP);
+	await browser.settled("[data-projects-view-options]");
+	// Removing a view keeps its artifact, in the other view too.
+	await browser.click("[data-projects-view-options]");
+	await browser.click('[data-projects-view-act="remove"]');
+	await browser.wait(`${tabs} === 'Film studio,Film studio'`);
+	await browser.settled("[data-projects-thread]");
+	await browser.wait("document.querySelector('[data-projects-artifact]')?.textContent.includes('Film studio')");
+	await browser.click('[data-projects-tab="view"]');
+	await browser.settled('[data-projects-view="shown"]');
+	const session = (await browser.evaluate("location.pathname.split('/')[3]")) as WorkspaceId;
+	await server.host.root(
+		async (ctx) => {
+			const place = await ctx.get(Workspace, { workspace: session });
+			const things = await ctx.get(ThingsList, {
+				workspace: session,
+				kind: "pi.markdown-documents.document" as KindName,
+				from: "",
+			});
+			const { rows } = await until(things.list, (list) => list.rows.length > 0, ctx);
+			for (const { thing } of rows) await place.removeThing!({ thing }, ctx);
+		},
+		context,
+		{ principal: page.as },
+	);
+	await browser.settled('[data-projects-view="gone"]');
+	await browser.wait(`${tabs} === 'Film studio,Film studio'`);
+	await shot("6h-artifact-gone");
+	await browser.click('[data-projects-tab="threads"]');
 	await browser.settled("[data-projects-thread]");
 	// Resolved from the thread itself: it leaves the open groups and the question stops marking the project.
 	await browser.click("[data-projects-thread]");
@@ -306,8 +418,8 @@ it("refuses a thread on a machine the person didn't tick", async () => {
 	await browser.type('[data-coding-session] [contenteditable="true"]', "Go.");
 	await browser.enter();
 	await browser.click('[data-projects-panel] [aria-pressed="false"]');
-	await browser.wait("document.querySelector('[data-projects-open=\"memory\"]')?.textContent.includes('chose where')");
-	await browser.click("[data-projects-gear]");
+	await browser.wait("document.querySelector('[data-projects-text=\"memory\"]')?.value.includes('chose where')");
+	await browser.click('[data-projects-tab="machines"]');
 	await browser.settled('[data-projects-place="hornet"]');
 	// That machine isn't this Pi's: it can still be unticked.
 	await browser.wait(
@@ -317,11 +429,20 @@ it("refuses a thread on a machine the person didn't tick", async () => {
 	const here = '[data-projects-place="This device"]';
 	await browser.click(`${here} label`);
 	await browser.settled(`${here} [data-projects-vms]`);
-	await browser.click(`${here} [data-projects-vms]`);
-	await browser.wait(`document.querySelector('${here} [data-projects-vms]').getAttribute('aria-pressed') === 'true'`);
-	await shot("8-settings");
+	await browser.click(`${here} [data-projects-vms] label`);
+	await browser.wait(
+		`document.querySelector('${here} [data-projects-vms] [role="checkbox"]').getAttribute('aria-checked') === 'true'`,
+	);
+	await shot("8-machines");
 	await browser.click('[data-projects-place="hornet"] label');
 	await browser.wait("document.querySelector('[data-projects-place=\"hornet\"]') === null");
 	await browser.wait(`document.querySelector('${here} [role="checkbox"]').getAttribute('aria-disabled') === 'true'`);
+	// The tab has an address of its own, and the machines are in it alone: the gear keeps the other settings.
+	await browser.reload();
+	await browser.settled(`[data-projects-machines] ${here} [data-projects-vms]`);
+	await browser.click("[data-projects-gear]");
+	await browser.settled("[data-projects-settings] [data-projects-reacts]");
+	assert.equal(await browser.evaluate("document.querySelector('[data-projects-place]')"), null);
+	await shot("9-settings");
 	assert.deepEqual(browser.errors, []);
 });

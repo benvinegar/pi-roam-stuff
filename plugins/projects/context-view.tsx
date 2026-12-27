@@ -5,11 +5,9 @@ import { Button, IconButton, Text, TextArea } from "@earendil-works/elanor-react
 import { type Context, formatBytes, type SessionId } from "@earendil-works/pi-roam/v1";
 import {
 	AddIcon,
-	ChevronRightIcon,
 	CloseIcon,
 	DescriptionIcon,
 	ErrorLine,
-	ExpandMoreIcon,
 	FolderIcon,
 	KeepIcon,
 	KeepOffIcon,
@@ -25,7 +23,7 @@ import { FilePane, FilePicker, FilesPane, FolderPicker } from "@earendil-works/p
 import type { SessionAgent } from "@earendil-works/pi-roam/v1/web/sessions";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type DragEvent, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
+import { type DragEvent, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FILES_AT_ONCE, GOAL_MAX, MEMORY_MAX, type Pin, type ProjectFile } from "./contract.ts";
 import { type Item, listItems, pinKey, type SortBy } from "./items.ts";
 import { pictureUrl } from "./machine-files.tsx";
@@ -54,7 +52,7 @@ export function ContextView({
 	agent,
 }: {
 	readonly session: SessionId;
-	readonly agent: SessionAgent<readonly ["subagents", "archivedSubagents"]>;
+	readonly agent: SessionAgent<readonly ["subagents"]>;
 }) {
 	const { t } = useMessages(messages);
 	const project = useProject(session, READ);
@@ -156,7 +154,7 @@ export function ContextView({
 			{project.kind === "none" ? <NotProject session={session} /> : null}
 			{project.kind === "failed" ? <ErrorLine text={project.error} /> : null}
 			{held === undefined ? null : (
-				<div className={styles.texts}>
+				<>
 					<EditedText
 						hint={t("instructionsHint")}
 						max={GOAL_MAX}
@@ -173,13 +171,14 @@ export function ContextView({
 						title={t("memory")}
 						value={held.data.memory}
 					/>
-				</div>
+				</>
 			)}
-			{held === undefined || (top.length === 0 && !(dragging && edit !== undefined)) ? null : (
+			{held === undefined ? null : (
 				<section aria-label={t("pinned")} className={styles.field} data-projects-pinned="">
 					<h3 className={styles.fieldTitle}>{t("pinned")}</h3>
 					{top.length === 0 ? null : <ul className={styles.items}>{top.map((item) => row(item, "pinned"))}</ul>}
-					{edit === undefined || !dragging ? null : (
+					{edit === undefined && top.length === 0 ? <Text className={styles.hint}>{t("none")}</Text> : null}
+					{edit === undefined || !(dragging || top.length === 0) ? null : (
 						// biome-ignore lint/a11y/noStaticElementInteractions: each row's Pin button does the same.
 						<div
 							className={styles.dropZone}
@@ -190,7 +189,7 @@ export function ContextView({
 							onDragOver={allow}
 							onDrop={(event) => drop(event, true)}
 						>
-							{t("dropToPin")}
+							{t(dragging ? "dropToPin" : "dragToPin")}
 						</div>
 					)}
 				</section>
@@ -322,8 +321,10 @@ function EditedText({
 }) {
 	const { t } = useMessages(messages);
 	const action = useAction();
-	const [open, setOpen] = useState(false);
-	const field = useId();
+	// A long text is cut until asked for whole; whether it is cut depends on its text and the panel's width.
+	const [whole, setWhole] = useState(false);
+	const [cut, setCut] = useState(false);
+	const field = useRef<HTMLTextAreaElement>(null);
 	const [draft, setDraft] = useState<{ readonly text: string; readonly was: string }>();
 	const write = async () => {
 		// One write at a time: the next starts from the text this one saves.
@@ -344,33 +345,27 @@ function EditedText({
 		return () => clearTimeout(timer);
 	}, [text, pending]);
 	const shown = text ?? value;
+	const measure = useEffectEvent(() => {
+		if (field.current !== null && !whole) setCut(field.current.scrollHeight > field.current.clientHeight + 1);
+	});
+	// biome-ignore lint/correctness/useExhaustiveDependencies: another text is what asks for a new measure.
+	useLayoutEffect(() => measure(), [shown, whole]);
+	useEffect(() => {
+		if (field.current === null) return;
+		const observer = new ResizeObserver(() => measure());
+		observer.observe(field.current);
+		return () => observer.disconnect();
+	}, []);
 	return (
-		<section className={styles.text}>
-			<button
-				aria-controls={field}
-				aria-expanded={open}
-				className={styles.textHead}
-				data-projects-open={name}
-				onClick={() => setOpen(!open)}
-				type="button"
-			>
-				{open ? <ExpandMoreIcon /> : <ChevronRightIcon />}
-				<span className={styles.textTitle}>{title}</span>
-				{open ? null : (
-					<span className={styles.textPreview}>
-						{shown.trim() === ""
-							? t("none")
-							: shown.trim().replace(/^- /, "").replace(/\n- /g, " · ").replace(/\s+/g, " ")}
-					</span>
-				)}
-			</button>
-			{open ? (
+		<section aria-label={title} className={styles.field}>
+			<h3 className={styles.fieldTitle}>{title}</h3>
+			{save === undefined && shown.trim() === "" ? (
+				<Text className={styles.hint}>{t("none")}</Text>
+			) : (
 				<TextArea
 					aria-label={title}
-					autoFocus={save !== undefined}
-					className={styles.instructions}
+					className={whole ? `${styles.instructions} ${styles.whole}` : styles.instructions}
 					data-projects-text={name}
-					id={field}
 					maxLength={max}
 					onBlur={() => void write()}
 					onChange={(event) => {
@@ -379,9 +374,21 @@ function EditedText({
 					}}
 					placeholder={hint}
 					readOnly={save === undefined}
-					rows={3}
+					ref={field}
+					rows={2}
 					value={shown}
 				/>
+			)}
+			{cut || whole ? (
+				<button
+					aria-expanded={whole}
+					className={styles.quietLink}
+					data-projects-whole={name}
+					onClick={() => setWhole(!whole)}
+					type="button"
+				>
+					{t(whole ? "less" : "more")}
+				</button>
 			) : null}
 			<ErrorLine text={action.error} />
 		</section>

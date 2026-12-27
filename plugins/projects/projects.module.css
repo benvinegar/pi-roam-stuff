@@ -84,8 +84,88 @@
 	border-block-end: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
 }
 
+/* The tabs scroll sideways where they don't fit; the buttons beside them keep their size. */
+.tabs {
+	display: flex;
+	flex: 0 1 auto;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	min-inline-size: 0;
+	padding-block: var(--semantic-dimension-border-width-focus-halo);
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
 .tab {
+	flex: none;
 	color: var(--semantic-color-text-secondary);
+}
+
+.tabName {
+	display: block;
+	max-inline-size: 10rem;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.headEnd {
+	display: flex;
+	flex: none;
+	margin-inline-start: auto;
+}
+
+.customView {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-block-size: 0;
+	min-inline-size: 0;
+	padding-inline: var(--semantic-dimension-space-padding-small);
+	overflow: auto;
+}
+
+.viewNothing {
+	display: grid;
+	flex: 1;
+	min-block-size: 0;
+	padding: var(--semantic-dimension-space-padding-medium);
+	overflow-y: auto;
+	place-items: center;
+}
+
+.viewWords {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	max-inline-size: 22rem;
+	text-align: center;
+}
+
+.viewIcon {
+	inline-size: 2rem;
+	block-size: 2rem;
+	color: var(--semantic-color-icon-secondary);
+}
+
+.viewTitle {
+	margin: 0;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-label);
+}
+
+.viewActs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-small);
+	justify-content: center;
+	padding-block-start: var(--semantic-dimension-space-padding-x-small);
+}
+
+.picker {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
 }
 
 .tab[aria-pressed="true"] {
@@ -324,6 +404,10 @@
 .instructions {
 	field-sizing: content;
 	max-block-size: 16rem;
+}
+
+.whole {
+	max-block-size: none;
 }
 
 .dropZone {
@@ -735,56 +819,26 @@
 	color: var(--semantic-color-text-warning);
 }
 
-.gear {
-	margin-inline-start: auto;
-}
-
 .gear[aria-pressed="true"] {
 	background: var(--semantic-color-background-fill-ghost-neutral-active);
 }
 
-.texts {
+/* A machine: its tick and name, and under them where threads start and what they use. */
+.place {
 	display: flex;
 	flex-direction: column;
 }
 
-.text {
+.placeMore {
 	display: flex;
 	flex-direction: column;
+	align-items: start;
+	gap: var(--semantic-dimension-space-gap-x-small);
 	min-inline-size: 0;
+	padding-block-end: var(--semantic-dimension-space-padding-small);
+	padding-inline-start: var(--semantic-dimension-space-padding-large);
 }
 
-/* A text as one line: its name, and as much of it as fits. */
-.textHead {
-	display: grid;
-	grid-template-columns: 1rem auto minmax(0, 1fr);
-	align-items: center;
-	column-gap: var(--semantic-dimension-space-gap-x-small);
-	min-block-size: var(--semantic-dimension-size-medium);
-	padding: 0;
-	border: 0;
-	border-radius: var(--semantic-dimension-radius-small);
-	background: transparent;
-	color: var(--semantic-color-text-primary);
-	font: var(--semantic-typography-ui-secondary);
-	text-align: start;
-	cursor: pointer;
-}
-
-.textHead svg {
-	inline-size: 1rem;
-	block-size: 1rem;
-	color: var(--semantic-color-icon-secondary);
-}
-
-.textPreview {
-	overflow: hidden;
-	color: var(--semantic-color-text-secondary);
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-/* A machine as one line: its tick and name, then where threads start and what they use. */
 .machineLine {
 	display: flex;
 	align-items: center;
@@ -802,7 +856,6 @@
 }
 
 .folder,
-.toggle,
 .quietLink {
 	min-block-size: 1.75rem;
 	border: 0;
@@ -817,8 +870,8 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 0.25rem;
-	max-inline-size: 50%;
-	padding-inline: 0.5rem;
+	max-inline-size: 100%;
+	padding: 0;
 }
 
 .folder svg {
@@ -827,26 +880,16 @@
 	block-size: 1rem;
 }
 
-.toggle {
-	padding-inline: 0.5rem;
-	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
-}
-
-.toggle[aria-pressed="true"] {
-	border-color: transparent;
-	background: var(--semantic-color-background-fill-primary-information);
-	color: var(--semantic-color-text-on-primary-fill);
-}
-
 .quietLink {
+	align-self: start;
 	padding: 0;
 }
 
-:is(.folder, .toggle):disabled {
+.folder:disabled {
 	cursor: default;
 }
 
-:is(.folder, .toggle, .quietLink, .textHead):focus-visible {
+:is(.folder, .quietLink):focus-visible {
 	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
 }
 
@@ -854,10 +897,6 @@
 	:is(.folder, .quietLink):hover:not(:disabled) {
 		color: var(--semantic-color-text-primary);
 		text-decoration: underline;
-	}
-
-	.textHead:hover {
-		background: var(--semantic-color-background-fill-ghost-neutral-hover);
 	}
 }
 

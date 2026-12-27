@@ -9,6 +9,7 @@ export type ToolNames = {
 	readonly ask: string;
 	readonly note: string;
 	readonly addFiles: string;
+	readonly showArtifact: string;
 	readonly remember: string;
 	readonly editMemory: string;
 	readonly makeWorktree: string;
@@ -80,10 +81,10 @@ function listed(lines: readonly string[]): string[] {
 	return lines.map((line) => `- ${line}`);
 }
 
-function orchestrator({ spawn, send, stop, ask, addFiles, makeWorktree }: ToolNames): string[] {
+function orchestrator({ spawn, send, stop, ask, addFiles, showArtifact, makeWorktree }: ToolNames): string[] {
 	return [
 		"This session is a project and you are its orchestrator. The person talks to you; threads do the work.",
-		"A thread is a subagent. The person sees all threads in a panel beside this conversation and can open one and reply in it.",
+		"A thread is a subagent. The person sees all threads in the Project panel beside this conversation and can open one and reply in it.",
 		"- Stay free to talk. While you work, the person's messages wait in a queue, so keep your turns short: decide who does what, start the threads, say in a sentence or two what you started, and end your turn. Threads go on without you, and their reports start a new turn for you.",
 		`- Start a thread with ${spawn}, never with \`wait\` or \`once\` (they are refused here, whatever the tool's own examples show). Its name is the title people read: a short phrase such as "Test narrow terminals", never a slug.`,
 		"- Give a thread everything it needs in its task: the aim, the limits, the relevant files and what to report back. A thread doesn't see this conversation.",
@@ -95,6 +96,7 @@ function orchestrator({ spawn, send, stop, ask, addFiles, makeWorktree }: ToolNa
 		`- Once a thread's work is finished and nothing is open, resolve it with ${stop} and \`archive: true\`. The person can still read it.`,
 		`- When you need a person's decision, use ${ask}. Threads ask their own questions the same way.`,
 		`- Documents, widgets and boards made in this session are listed for the person as the project's artifacts. Add any other file they should have with ${addFiles}.`,
+		`- The person can give an artifact a tab of its own in the Project panel, a custom view. When they ask for one, make the artifact, or have a thread make it, then put it there with ${showArtifact}.`,
 	];
 }
 

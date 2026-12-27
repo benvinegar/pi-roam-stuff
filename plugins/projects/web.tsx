@@ -1,10 +1,11 @@
 // The plugin on the page: the Projects section of the coding app's sidebar and its rows' "Remove from Projects", the
-// threads panel of a session's area, and what opens that panel the first time a project shows.
+// project panel of a session's area, and what opens that panel the first time a project shows.
 
 import { contribute, defineFacet, MyMarks, Translations } from "@earendil-works/pi-roam/v1";
-import { ForumIcon, thingPage } from "@earendil-works/pi-roam/v1/web";
+import { thingPage, ViewAgendaIcon } from "@earendil-works/pi-roam/v1/web";
 import { CodingRailActions, CodingRailSections } from "@earendil-works/pi-roam/v1/web/coding";
 import { composerPart, SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
+import { TakeAsked } from "./ask-pi.tsx";
 import { Listed, ProjectKind } from "./contract.ts";
 import { ThreadsPane } from "./contract.web.ts";
 import { messages } from "./messages.ts";
@@ -18,7 +19,7 @@ import { ThreadsPaneView, threadsRoute } from "./threads-pane.tsx";
 export default defineFacet((host, self) => {
 	thingPage(self, ProjectKind, {
 		title: messages.message("kindTitle"),
-		icon: ForumIcon,
+		icon: ViewAgendaIcon,
 		configuration: true,
 		views: [],
 	});
@@ -45,13 +46,14 @@ export default defineFacet((host, self) => {
 	self.contribute(SessionParts, [
 		sidePart({
 			token: ThreadsPane,
-			title: messages.message("threads"),
-			icon: ForumIcon,
+			title: messages.message("projectPane"),
+			icon: ViewAgendaIcon,
 			component: ThreadsPaneView,
 			route: threadsRoute,
 		}),
 	]);
 	composerPart(self, { slot: "below", part: projectsPlugin.id("open-threads"), component: OpenThreads });
 	composerPart(self, { slot: "below", part: projectsPlugin.id("starters"), component: Starters });
+	composerPart(self, { slot: "below", part: projectsPlugin.id("take-asked"), component: TakeAsked });
 	self.contribute(Translations, messages.translations);
 });

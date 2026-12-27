@@ -45,6 +45,7 @@ const tools = {
 	ask: "ask",
 	note: "note",
 	addFiles: "add",
+	showArtifact: "show",
 	remember: "remember",
 	editMemory: "edit",
 	makeWorktree: "make",

@@ -8,7 +8,7 @@ orchestrator, which splits the work into threads. The threads are the session's 
 - **Projects in the sidebar.** A section above your sessions, the newest activity first. An amber dot means a question
   is waiting for you. **+** makes a project with a name and a folder. A row's ⋯ has **Remove from Projects**, which
   only takes it off this list.
-- **The Threads panel**, beside the orchestrator's conversation. It opens by itself the first time you see a project on
+- **The Project panel**, beside the orchestrator's conversation. It opens by itself the first time you see a project on
   a device; later it is in the **+** menu after the tabs. It lists:
   - **Artifacts**: the documents, widgets and boards made in the session, as small previews.
   - **Threads**, grouped as Ready for review, Waiting on you, Failed, Working, On hold (waiting for another thread or
@@ -16,17 +16,21 @@ orchestrator, which splits the work into threads. The threads are the session's 
     read it and reply in it. **Resolve** puts it away, and Reopen brings it back.
   - Under a thread, **what it made**: pull requests with their state and checks, files, and small pictures.
 - **Ways to begin**, in a new project's empty chat. Each puts a first message in the composer for you to change.
-- **Context**, the panel's other tab:
+- **Context**, the panel's second tab:
   - **Instructions** for the orchestrator and all threads, and the **Memory** they share: decisions, requirements,
-    pitfalls. Each is one line until you open it. You can edit both.
+    pitfalls. You can edit both. A long one is cut until you press **Show more**.
   - **Pinned** files and artifacts, which agents are told to read first. Press a row's pin, or drag a row or a file from
-    your computer: the place to drop it shows while you drag.
+    your computer: the place to drop it shows while you drag, and while nothing is pinned.
   - **Files**: the project's folder, artifacts, files agents added, and what you add with **+** or by dropping it.
     A folder Pi made for the project lists its files; any other folder, such as a repository, is one row.
-- **Settings**, behind the gear:
-  - **Threads run on**: the machines threads may start on, with the folder they start in and **VMs** for builds and tests
-    in Boxery. Starting a thread on any other machine is refused. A thread on another machine shows it in the list.
-  - **Follow up on pull requests**, on at first (below).
+- **Machines**, the third tab: the machines threads may start on, with the folder they start in and whether builds and
+  tests run in Boxery VMs. Starting a thread on any other machine is refused. A thread on another machine shows it in the
+  list.
+- **Custom views**, tabs of your own: **+** after the tabs, then **Custom view**. Each shows one artifact, whole and live.
+  **Pin artifact** picks one of the project's, **Ask Pi** starts a request for a new one in the composer. A view's ⋯
+  renames it, changes its artifact or removes the view, which never deletes the artifact. Everyone in the project sees
+  the same views.
+- **Settings**, behind the gear: **Follow up on pull requests**, on at first (below).
 - **Threads that follow up on their pull requests.** Every two minutes Pi looks at the open pull requests that threads
   opened with `gh pr create`. When checks fail, the branch conflicts, or someone who can write to the repository reviews
   or comments, the thread that opened it is told and goes on working.
@@ -36,12 +40,13 @@ orchestrator, which splits the work into threads. The threads are the session's 
   that would make it wait for a thread are refused. Threads are
   told to keep their line in the list current and to ask you when only you can decide.
 
-To turn an existing session into a project, open **Threads** from its **+** menu and choose **Make it a project**.
+To turn an existing session into a project, open **Project** from its **+** menu and choose **Make it a project**.
 
 ## For agents
 
 `benv__projects__project__note({ line, status?, pull_request? })` sets the line the calling thread shows in the list, and
-`benv__projects__project__add_files({ paths })` puts files into Context. `remember` and `edit_memory` change the shared memory;
+`benv__projects__project__add_files({ paths })` puts files into Context.
+`show_artifact({ artifact })` shows an artifact in a custom view. `remember` and `edit_memory` change the shared memory;
 `make_worktree` and `remove_worktree` give a thread a branch and folder of its own. They exist only in a project's session.
 
 ## Good to know

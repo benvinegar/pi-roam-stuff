@@ -59,12 +59,12 @@ export function Thumbnail({
 			const picture = await createImageBitmap(await answer.blob());
 			const target = canvas.current?.getContext("2d");
 			if (!ended.signal.aborted && target !== null && target !== undefined) {
-				// Fills its shape, cut at the longer side's ends.
+				// Fills its shape: a wide picture is cut at both ends, a tall one below, as a page starts at its top.
 				const scale = Math.min(picture.width / width, picture.height / height);
 				const [across, down] = [width * scale, height * scale];
-				const [left, top] = [(picture.width - across) / 2, (picture.height - down) / 2];
+				const left = (picture.width - across) / 2;
 				target.clearRect(0, 0, width, height);
-				target.drawImage(picture, left, top, across, down, 0, 0, width, height);
+				target.drawImage(picture, left, 0, across, down, 0, 0, width, height);
 				setDrawn(true);
 			}
 			picture.close();

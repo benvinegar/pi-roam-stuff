@@ -22,6 +22,8 @@ import {
 	PULLS_KEPT,
 	Pulls,
 	SessionItems,
+	VIEWS_KEPT,
+	View,
 	Watch,
 } from "./contract.ts";
 import { sameFile, samePin } from "./items.ts";
@@ -60,12 +62,16 @@ const Reacts = projectsPlugin.thingValue(ProjectKind, "reacts", { version: 1, sc
 
 const Places = projectsPlugin.thingValue(ProjectKind, "places", { version: 1, schema: arr(Place), empty: [] });
 
+const Views = projectsPlugin.thingValue(ProjectKind, "views", { version: 1, schema: arr(View), empty: [] });
+
 const StoredWatch = projectsPlugin.thingValue(ProjectKind, "watch", { version: 1, schema: Watch, empty: {} });
 
 /** How many opened pull requests a project watches, the newest. */
 const WATCHED_KEPT = 200;
 
 const MEMORY_FULL = `projects: the shared memory holds ${MEMORY_MAX} characters: shorten or drop what no longer matters first`;
+
+const VIEWS_FULL = `projects: a project has at most ${VIEWS_KEPT} custom views: remove one first`;
 
 /** How long a pull request's state holds before it is asked for again. */
 const PULL_LASTS_MS = 60_000;
@@ -75,7 +81,7 @@ export default defineFacet((host) => {
 	serveSelections(host, [ProjectSessions, SessionItems, Projects]);
 	serveWatch(host);
 	thingServer(host, ProjectKind, {
-		values: [Goal, StoredNotes, Files, Pins, StoredOutputs, StoredPulls, Memory, Reacts, StoredWatch, Places],
+		values: [Goal, StoredNotes, Files, Pins, StoredOutputs, StoredPulls, Memory, Reacts, StoredWatch, Places, Views],
 		implement: ({ thing, self }) => {
 			const goal = Goal.at(self, thing);
 			const notes = StoredNotes.at(self, thing);
@@ -86,6 +92,7 @@ export default defineFacet((host) => {
 			const memory = Memory.at(self, thing);
 			const reacts = Reacts.at(self, thing);
 			const places = Places.at(self, thing);
+			const views = Views.at(self, thing);
 			const watch = StoredWatch.at(self, thing);
 			/** Changes one thread's outputs. */
 			const change = (
@@ -105,6 +112,7 @@ export default defineFacet((host) => {
 				memory: () => memory.value,
 				reacts: () => reacts.value,
 				places: () => places.value,
+				views: () => views.value,
 				goal: () => goal.value,
 				notes: () => notes.value,
 				files: () => files.value,
@@ -260,10 +268,54 @@ export default defineFacet((host) => {
 					}, ctx);
 					return null;
 				},
+				addView: async (_args, ctx) => {
+					const id = newViewId();
+					await views.update((before) => added(before, { id }), ctx);
+					return { view: id };
+				},
+				setView: async ({ view: id, name, artifact }, ctx) => {
+					await views.update((before) => {
+						const at = before.findIndex((one) => one.id === id);
+						if (at === -1) throw invalid("args", "projects: that custom view was removed");
+						const { name: hadName, artifact: hadArtifact } = before[at]!;
+						const named = name === undefined ? hadName : name.trim();
+						const shows = artifact ?? hadArtifact;
+						return before.with(at, {
+							id,
+							...(named === undefined || named === "" ? {} : { name: named }),
+							...(shows === undefined ? {} : { artifact: shows }),
+						});
+					}, ctx);
+					return null;
+				},
+				removeView: async ({ view: id }, ctx) => {
+					await views.update((before) => before.filter((one) => one.id !== id), ctx);
+					return null;
+				},
+				showArtifact: async ({ artifact }, ctx) => {
+					const id = newViewId();
+					await views.update((before) => {
+						if (before.some((one) => one.artifact?.thing === artifact.thing)) return before;
+						const at = before.findIndex((one) => one.artifact === undefined);
+						return at === -1 ? added(before, { id, artifact }) : before.with(at, { ...before[at]!, artifact });
+					}, ctx);
+					return null;
+				},
 			};
 		},
 	});
 });
+
+/** A new custom view's id. */
+function newViewId(): string {
+	return crypto.randomUUID().slice(0, 8);
+}
+
+/** `views` and one more, refused when there are `VIEWS_KEPT`. */
+function added(views: readonly View[], view: View): View[] {
+	if (views.length >= VIEWS_KEPT) throw invalid("args", VIEWS_FULL);
+	return [...views, view];
+}
 
 /** `notes`, only the newest `NOTES_KEPT`. */
 function newest(notes: Notes): Notes {
