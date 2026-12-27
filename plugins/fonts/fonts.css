@@ -1,0 +1,7 @@
+/* The three font tokens every other typography token is made from. `html:root` outranks the `:root` of Pi's own
+ * tokens.css and page.css, whichever stylesheet loads last. */
+html:root {
+	--semantic-font-family-ui: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+	--semantic-font-family-prose: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+	--semantic-font-family-code: ui-monospace, "SF Mono", Menlo, monospace;
+}
