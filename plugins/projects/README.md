@@ -15,7 +15,7 @@ orchestrator, which splits the work into threads. The threads are the session's 
     something outside), Idle and Resolved. A blue dot means something new since you last opened it. Press a thread to
     read it and reply in it. **Resolve** puts it away, and Reopen brings it back.
   - Under a thread, **what it made**: pull requests with their state and checks, files, and small pictures.
-- **Ways to begin**, under a new project's empty chat. Each puts a first message in the composer for you to change.
+- **Ways to begin**, in a new project's empty chat. Each puts a first message in the composer for you to change.
 - **Context**, the panel's other tab:
   - **Instructions** the orchestrator and all threads follow.
   - **Memory**, which the orchestrator and all threads read and add to: decisions, requirements, pitfalls. You can edit

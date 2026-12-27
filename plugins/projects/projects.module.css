@@ -641,14 +641,50 @@
 .starters {
 	display: flex;
 	flex-direction: column;
-	gap: var(--semantic-dimension-space-gap-small);
+	gap: var(--semantic-dimension-space-gap-medium);
 	inline-size: 100%;
+	padding-block: var(--semantic-dimension-space-padding-large);
 }
 
 .starterRow {
 	display: flex;
 	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.starter {
+	display: inline-flex;
+	align-items: center;
 	gap: var(--semantic-dimension-space-gap-x-small);
+	min-block-size: var(--semantic-dimension-size-medium);
+	padding-inline: 0.625rem 0.75rem;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	cursor: pointer;
+}
+
+.starter svg {
+	flex: none;
+	color: var(--semantic-color-icon-secondary);
+}
+
+.starter:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+}
+
+@media (hover: hover) {
+	.starter:hover {
+		background: var(--semantic-color-background-fill-ghost-neutral-active);
+	}
+}
+
+@media (width < 48rem) {
+	.starter {
+		min-block-size: var(--semantic-dimension-size-large);
+	}
 }
 
 .noThreads {

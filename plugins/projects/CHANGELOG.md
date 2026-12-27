@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.5.1]
+
+- The ways to begin a project show in the empty conversation instead of under the composer.
+
 ## [0.5.0]
 
 - Choose which machines threads run on, and have their builds and tests run in Boxery VMs there. Threads show the machine

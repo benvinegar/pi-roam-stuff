@@ -58,6 +58,7 @@ export function PlacesView({
 					onChange={() => onChange?.(place.machine, undefined)}
 				/>
 			))}
+			<Text className={styles.hint}>{t("placesFrom")}</Text>
 		</section>
 	);
 }

@@ -112,6 +112,14 @@ it("runs a project from its first message to a resolved thread", async () => {
 	// Ways to begin, gone once something was asked; the empty panel says what will show there.
 	await browser.settled("[data-projects-no-threads]");
 	await browser.settled("[data-projects-starters] button");
+	assert.equal(
+		await browser.evaluate(
+			"document.querySelector('[data-projects-starters]').closest('[data-transcript]') !== null",
+		),
+		true,
+		"in the conversation, not under the composer",
+	);
+	await shot("3a-ways-to-begin");
 	await browser.click("[data-projects-starters] button:nth-of-type(3)");
 	await browser.wait(
 		"document.querySelector('[data-coding-session] [contenteditable=\"true\"]').textContent.includes('Help me plan')",

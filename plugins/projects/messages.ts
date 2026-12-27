@@ -73,6 +73,7 @@ export const messages = projectsPlugin.messages({
 		places: "Where threads run",
 		placesNone: "On the project’s own machine. Tick machines to spread threads over them instead.",
 		placesSome: "Only on the machines ticked here.",
+		placesFrom: "These are the machines added to Pi. Add more in Global settings.",
 		placeOffline: "Can’t be reached now.",
 		placeGone: "No longer available to this project. Untick it to run threads elsewhere.",
 		placeFolder: (folder: string) => `Start in ${folder}`,
