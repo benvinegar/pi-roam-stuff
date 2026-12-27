@@ -69,6 +69,7 @@ import {
 } from "react";
 import { DashboardKind } from "./contract.ts";
 import styles from "./dashboards.module.css";
+import { useFillMain } from "./fill-main.ts";
 import { messages } from "./messages.ts";
 import {
 	CHAT,
@@ -124,6 +125,7 @@ export function DashboardPanel({
 	const text = useMessageText();
 	const phone = useNarrowViewport();
 	const box = useRef<HTMLDivElement>(null);
+	useFillMain(box);
 	const width = useWidth(box);
 	const cramped = !phone && width !== undefined && width < BOTH_FIT;
 	const empty = invitation !== undefined;
@@ -399,6 +401,7 @@ export function DashboardPanel({
 						/>
 					) : (
 						<PaneLayout
+							extendIntoTitleBar
 							focused={focused}
 							groupEnd={groupEnd}
 							onChange={(edit) => setPanel((now) => ({ ...now, tree: applyPaneEdit(now.tree, edit) }))}
@@ -592,7 +595,7 @@ function TabContent({
 	}, [visible, unseen]);
 	const conversation = useMainConversation(session);
 	return (
-		<div className={styles.tab}>
+		<div className={styles.tab} data-dashboards-tab={paneOf(tab)}>
 			{tab.kind === "thing" ? (
 				<ThingTab onPiece={onPiece} piece={tab.piece} session={session} thing={tab.thing} />
 			) : part === undefined || conversation.kind !== "ready" ? null : (

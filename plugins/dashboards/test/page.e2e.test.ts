@@ -15,6 +15,7 @@ import {
 	TEST_MODEL_PROVIDER,
 	testModelProvider,
 } from "@earendil-works/pi-roam/v1/testing";
+import { knownConflicts } from "./card-conflicts.ts";
 import { pluginCopy } from "./plugin-copy.ts";
 
 let copy: Awaited<ReturnType<typeof pluginCopy>>;
@@ -25,7 +26,7 @@ beforeEach(async () => {
 	page = await openPage(
 		{
 			// `DASHBOARDS_BESIDE`: another plugin's folder, to see both sections (the projects plugin's below this one's).
-			plugins: [copy.dir, ...(process.env.DASHBOARDS_BESIDE?.split(":") ?? []), TEST_MODEL_PROVIDER],
+			plugins: [copy.dir, ...(process.env.DASHBOARDS_BESIDE?.split(":").filter(Boolean) ?? []), TEST_MODEL_PROVIDER],
 			as: owner,
 			viewport: DESKTOP,
 			colorScheme: "dark",
@@ -33,6 +34,7 @@ beforeEach(async () => {
 		},
 		context,
 	);
+	await knownConflicts(page.browser);
 });
 afterEach(async () => {
 	try {

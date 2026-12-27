@@ -44,6 +44,11 @@
 		var(--pane-inset, var(--semantic-dimension-space-padding-small));
 }
 
+/* A conversation keeps its own room (a subagent's tab), as the chat does. */
+.tab:has([data-main-foot]) {
+	padding: 0;
+}
+
 .chat {
 	display: flex;
 	flex: 1;
@@ -78,11 +83,18 @@
 	flex: none;
 	justify-content: end;
 	padding-block-start: var(--semantic-dimension-space-padding-x-small);
+	padding-inline: var(--semantic-dimension-space-padding-medium);
 }
 
-.phonePane .artifact,
+/* To the screen's edges, as a session's views are on a phone. The artifact lines up with the chat's text. */
 .phonePane .tab {
 	min-block-size: 0;
+	padding: 0;
+}
+
+.phonePane .artifact {
+	min-block-size: 0;
+	padding-inline: var(--semantic-dimension-space-padding-medium);
 }
 
 /* The transcript scrolls its own rows, so its box takes the panel's size and never its content's. */

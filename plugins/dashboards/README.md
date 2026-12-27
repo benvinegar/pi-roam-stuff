@@ -31,6 +31,10 @@ dashboard's session, whose agents are also told what the dashboard shows.
 - The sidebar has no way for a plugin to leave a row out of its tree, so a dashboard's second row is hidden with a style
   rule on Pi Roam's own markers. If a later version changes them, dashboards show twice until this is updated.
 
+- Pi Roam draws a plugin's page inside a margin and offers no way out of it, so a dashboard lays itself over the page's
+  main area (`fill-main.ts`). It finds that area by its `<main>` element and measures it. Without one, the margin is back.
+- With the **Cards look** plugin, use its 0.2.1 or later: before that it draws a card round the dashboard's own two.
+
 ### How the panel differs from a session's own
 
 The tabs, drags, splits and dividers are Pi Roam's own tab layout, and each tab's content is Pi Roam's or its plugin's.

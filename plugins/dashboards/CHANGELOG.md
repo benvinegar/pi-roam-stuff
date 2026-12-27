@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.2.1]
+
+- A dashboard fills the window as a session does: its tabs stand in the top row and its two panes reach the edges, without
+  a margin round them. On a phone too.
+
 ## [0.2.0]
 
 - The panel beside a dashboard has tabs. Chat is the first; **+** adds terminals, files, changes, the session's things and

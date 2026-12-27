@@ -1,6 +1,6 @@
 {
 	"name": "@benvinegar/pi-roam-dashboards",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"description": "Dashboards in the coding app's sidebar: each shows one widget, document or board large, beside a panel of tabs: the chat with the agent that makes and changes it, terminals, files, changes and what other plugins offer.",
 	"keywords": [
 		"pi-roam-plugin"
