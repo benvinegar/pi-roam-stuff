@@ -78,7 +78,6 @@ html [data-coding-app="desktop"] main [data-coding-title-row] + * {
 	box-shadow: var(--cards-lift);
 	margin-block-end: var(--cards-gap);
 	margin-inline: 0 var(--cards-gap);
-	overflow: clip;
 }
 
 html [data-coding-app="desktop"] main [data-coding-title-row] + * {
