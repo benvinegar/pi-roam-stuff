@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.6.0]
+
+- A quieter Context: Instructions and Memory are a line each until opened, and pinned files show once.
+- The project's settings moved behind a gear, with one line per machine.
+
 ## [0.5.1]
 
 - The ways to begin a project show in the empty conversation instead of under the composer.

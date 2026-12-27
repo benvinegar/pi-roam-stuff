@@ -160,6 +160,9 @@ it("runs a project from its first message to a resolved thread", async () => {
 	// Context: the instructions, there again after a reload; the project's folder, what an agent added and made.
 	const toContext = async () => {
 		await browser.click('[data-projects-panel] [aria-pressed="false"]');
+		for (const text of ["instructions", "memory"])
+			if (await browser.evaluate(`document.querySelector('[data-projects-text="${text}"]') === null`))
+				await browser.click(`[data-projects-open="${text}"]`);
 		await browser.settled('[data-projects-text="instructions"]');
 	};
 	const listed = (name: string, list = "files") =>
@@ -195,16 +198,31 @@ it("runs a project from its first message to a resolved thread", async () => {
 		"[...document.querySelectorAll('[data-projects-pin=\"all\"]')].find((e) => e.getAttribute('aria-label') === 'Pin notes.md').click()",
 	);
 	await browser.wait(listed("notes.md", "pinned"));
+	// The place to drop on shows only while something is dragged.
+	assert.equal(await browser.evaluate("document.querySelector('[data-projects-drop]')"), null);
 	await browser.evaluate(`(() => {
-		const data = new DataTransfer();
+		window.dragged = new DataTransfer();
 		const row = [...document.querySelectorAll("[data-projects-files] [data-projects-item]")].find((e) => e.textContent.includes("Film studio"));
-		row.dispatchEvent(new DragEvent("dragstart", { bubbles: true, dataTransfer: data }));
-		document.querySelector("[data-projects-drop]").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: data }));
+		row.dispatchEvent(new DragEvent("dragstart", { bubbles: true, dataTransfer: window.dragged }));
+		row.dispatchEvent(new DragEvent("dragenter", { bubbles: true, dataTransfer: window.dragged }));
 	})()`);
+	await browser.settled("[data-projects-drop]");
+	await browser.evaluate(
+		"document.querySelector('[data-projects-drop]').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: window.dragged }))",
+	);
 	await browser.wait(listed("Film studio", "pinned"));
 	await shot("6-context");
+	// Folded, each text is a line that says how it starts.
+	await browser.click('[data-projects-open="instructions"]');
+	await browser.click('[data-projects-open="memory"]');
+	await browser.wait(
+		"document.querySelector('[data-projects-open=\"instructions\"]').textContent.includes('Ship inline comments')",
+	);
+	await shot("6b-folded");
 	await browser.reload();
-	await browser.settled('[data-projects-text="instructions"]');
+	await browser.settled('[data-projects-open="instructions"]');
+	await browser.click('[data-projects-open="instructions"]');
+	await browser.click('[data-projects-open="memory"]');
 	await browser.wait(
 		"document.querySelector('[data-projects-text=\"instructions\"]').value === 'Ship inline comments'",
 	);
@@ -288,10 +306,22 @@ it("refuses a thread on a machine the person didn't tick", async () => {
 	await browser.type('[data-coding-session] [contenteditable="true"]', "Go.");
 	await browser.enter();
 	await browser.click('[data-projects-panel] [aria-pressed="false"]');
-	await browser.wait("document.querySelector('[data-projects-text=\"memory\"]')?.value.includes('chose where')");
-	await browser.settled("[data-projects-places]");
-	await shot("8-places");
+	await browser.wait("document.querySelector('[data-projects-open=\"memory\"]')?.textContent.includes('chose where')");
+	await browser.click("[data-projects-gear]");
+	await browser.settled('[data-projects-place="hornet"]');
 	// That machine isn't this Pi's: it can still be unticked.
-	await browser.wait("document.querySelector('[data-projects-places]').textContent.includes('No longer available')");
+	await browser.wait(
+		"document.querySelector('[data-projects-place=\"hornet\"]').textContent.includes('Removed from Pi')",
+	);
+	// This device joins it, with its folder and VMs in reach; then the gone one goes, and the last can't.
+	const here = '[data-projects-place="This device"]';
+	await browser.click(`${here} label`);
+	await browser.settled(`${here} [data-projects-vms]`);
+	await browser.click(`${here} [data-projects-vms]`);
+	await browser.wait(`document.querySelector('${here} [data-projects-vms]').getAttribute('aria-pressed') === 'true'`);
+	await shot("8-settings");
+	await browser.click('[data-projects-place="hornet"] label');
+	await browser.wait("document.querySelector('[data-projects-place=\"hornet\"]') === null");
+	await browser.wait(`document.querySelector('${here} [role="checkbox"]').getAttribute('aria-disabled') === 'true'`);
 	assert.deepEqual(browser.errors, []);
 });

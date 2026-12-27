@@ -3,9 +3,10 @@
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { plugin } from "@earendil-works/pi-roam/v1/web";
 
-/** What the panel shows: the list (none), the project's context, or one thread. */
+/** What the panel shows: the list (none), the project's context or settings, or one thread. */
 export type ThreadsSpot =
 	| { readonly kind: "context" }
+	| { readonly kind: "settings" }
 	| { readonly kind: "thread"; readonly conversation: ConversationKey }
 	| undefined;
 

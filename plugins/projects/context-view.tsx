@@ -5,15 +5,15 @@ import { Button, IconButton, Text, TextArea } from "@earendil-works/elanor-react
 import { type Context, formatBytes, type SessionId } from "@earendil-works/pi-roam/v1";
 import {
 	AddIcon,
-	CheckRow,
+	ChevronRightIcon,
 	CloseIcon,
 	DescriptionIcon,
 	ErrorLine,
+	ExpandMoreIcon,
 	FolderIcon,
 	KeepIcon,
 	KeepOffIcon,
 	Menu,
-	RefreshIcon,
 	SearchField,
 	useAction,
 	useKindIcon,
@@ -25,24 +25,26 @@ import { FilePane, FilePicker, FilesPane, FolderPicker } from "@earendil-works/p
 import type { SessionAgent } from "@earendil-works/pi-roam/v1/web/sessions";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type DragEvent, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { type DragEvent, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
 import { FILES_AT_ONCE, GOAL_MAX, MEMORY_MAX, type Pin, type ProjectFile } from "./contract.ts";
 import { type Item, listItems, pinKey, type SortBy } from "./items.ts";
 import { pictureUrl } from "./machine-files.tsx";
 import { messages } from "./messages.ts";
 import { NotProject } from "./not-project.tsx";
-import { PlacesView } from "./places-view.tsx";
 import { useProjectFiles } from "./project-files.ts";
 import { useProject } from "./project-hold.ts";
 import styles from "./projects.module.css";
 import { hasThumbnail, Thumbnail } from "./thumbnail.tsx";
 
-const READ = ["goal", "files", "pins", "memory", "reacts", "places"] as const;
+const READ = ["goal", "files", "pins", "memory"] as const;
 const NO_FILES: readonly ProjectFile[] = [];
 const NO_PINS: readonly Pin[] = [];
 
 /** What a dragged row carries: its key. A type of its own, so nothing else dropped here is taken for a row. */
 const DRAGGED = "application/x-benv-projects-item";
+
+/** How many files make a search worth its room. */
+const SEARCH_FROM = 8;
 
 const FOLDER_SHEET = "add-folder";
 const FILE_SHEET = "add-file";
@@ -71,8 +73,14 @@ export function ContextView({
 	const [query, setQuery] = useState("");
 	const [sort, setSort] = useState<SortBy>({ by: "changed", down: true });
 	const [over, setOver] = useState(false);
+	const dragging = useDragging(DRAGGED);
 	const pinned = useMemo(() => new Set(pins.map(pinKey)), [pins]);
-	const rows = useMemo(() => listItems(source.items, query, sort), [source.items, query, sort]);
+	// What is pinned shows above, and is found by a search all the same.
+	const searching = query.trim() !== "";
+	const rows = useMemo(
+		() => listItems(searching ? source.items : source.items.filter(({ key }) => !pinned.has(key)), query, sort),
+		[source.items, searching, pinned, query, sort],
+	);
 	const top = useMemo(
 		() => pins.flatMap((pin) => source.items.find(({ key }) => key === pinKey(pin)) ?? []).toReversed(),
 		[pins, source.items],
@@ -148,12 +156,11 @@ export function ContextView({
 			{project.kind === "none" ? <NotProject session={session} /> : null}
 			{project.kind === "failed" ? <ErrorLine text={project.error} /> : null}
 			{held === undefined ? null : (
-				<>
+				<div className={styles.texts}>
 					<EditedText
 						hint={t("instructionsHint")}
 						max={GOAL_MAX}
 						name="instructions"
-						none={t("noInstructions")}
 						save={edit === undefined ? undefined : (goal, _was, ctx) => edit.setGoal({ goal }, ctx)}
 						title={t("instructions")}
 						value={held.data.goal}
@@ -162,40 +169,17 @@ export function ContextView({
 						hint={t("memoryHint")}
 						max={MEMORY_MAX}
 						name="memory"
-						none={t("noMemory")}
 						save={edit === undefined ? undefined : (memory, was, ctx) => edit.setMemory({ memory, was }, ctx)}
 						title={t("memory")}
 						value={held.data.memory}
 					/>
-					<PlacesView
-						onChange={
-							edit === undefined
-								? undefined
-								: (machine, place) =>
-										void action.overlap((ctx) =>
-											edit.setPlace({ machine, ...(place === undefined ? {} : { place }) }, ctx),
-										)
-						}
-						places={held.data.places}
-						session={session}
-					/>
-					<CheckRow
-						checked={held.data.reacts}
-						data={{ "data-projects-reacts": "" }}
-						disabled={edit === undefined}
-						description={t("reactsHint")}
-						label={t("reacts")}
-						onChange={(reacts) => {
-							if (edit !== undefined) void action.overlap((ctx) => edit.setReacts({ reacts }, ctx));
-						}}
-					/>
-				</>
+				</div>
 			)}
-			{held === undefined || (edit === undefined && top.length === 0) ? null : (
+			{held === undefined || (top.length === 0 && !(dragging && edit !== undefined)) ? null : (
 				<section aria-label={t("pinned")} className={styles.field} data-projects-pinned="">
 					<h3 className={styles.fieldTitle}>{t("pinned")}</h3>
 					{top.length === 0 ? null : <ul className={styles.items}>{top.map((item) => row(item, "pinned"))}</ul>}
-					{edit === undefined ? null : (
+					{edit === undefined || !dragging ? null : (
 						// biome-ignore lint/a11y/noStaticElementInteractions: each row's Pin button does the same.
 						<div
 							className={styles.dropZone}
@@ -211,12 +195,9 @@ export function ContextView({
 					)}
 				</section>
 			)}
-			<section aria-label={t("allFiles")} className={styles.field} data-projects-files="">
+			<section aria-label={t("files")} className={styles.field} data-projects-files="">
 				<div className={styles.filesHead}>
-					<h3 className={styles.fieldTitle}>{t("allFiles")}</h3>
-					<IconButton aria-label={t("refresh")} density="compact" hierarchy="tertiary" onClick={source.refresh}>
-						<RefreshIcon />
-					</IconButton>
+					<h3 className={styles.fieldTitle}>{t("files")}</h3>
 					{mayUpload ? (
 						<Menu.Root>
 							<Menu.Trigger
@@ -243,6 +224,9 @@ export function ContextView({
 										<Menu.Item closeOnClick onClick={() => sheet.open(FOLDER_SHEET)}>
 											{t("addFolder")}
 										</Menu.Item>
+										<Menu.Item closeOnClick onClick={source.refresh}>
+											{t("refresh")}
+										</Menu.Item>
 									</Menu.Popup>
 								</Menu.Positioner>
 							</Menu.Portal>
@@ -262,15 +246,21 @@ export function ContextView({
 					/>
 				</div>
 				<ErrorLine text={action.error} />
-				<SearchField autoFocus={false} onChange={setQuery} placeholder={t("searchFiles")} value={query} />
-				<div className={styles.columns}>
-					<SortButton by="name" onSort={setSort} sort={sort} />
-					<SortButton by="changed" onSort={setSort} sort={sort} />
-				</div>
-				{rows.length === 0 ? (
+				{source.items.length < SEARCH_FROM && query === "" ? null : (
+					<SearchField autoFocus={false} onChange={setQuery} placeholder={t("searchFiles")} value={query} />
+				)}
+				{rows.length === 0 && !searching && top.length > 0 ? null : rows.length === 0 ? (
 					<Text className={styles.hint}>{t(query.trim() === "" ? "noFiles" : "noFileMatch")}</Text>
 				) : (
-					<ul className={styles.items}>{rows.map((item) => row(item, "all"))}</ul>
+					<>
+						{rows.length === 1 ? null : (
+							<div className={styles.columns}>
+								<SortButton by="name" onSort={setSort} sort={sort} />
+								<SortButton by="changed" onSort={setSort} sort={sort} />
+							</div>
+						)}
+						<ul className={styles.items}>{rows.map((item) => row(item, "all"))}</ul>
+					</>
 				)}
 				{source.cut && where !== undefined && side !== undefined ? (
 					<Button
@@ -319,7 +309,6 @@ function EditedText({
 	name,
 	title,
 	hint,
-	none,
 	value,
 	max,
 	save,
@@ -327,12 +316,14 @@ function EditedText({
 	readonly name: string;
 	readonly title: string;
 	readonly hint: string;
-	readonly none: string;
 	readonly value: string;
 	readonly max: number;
 	readonly save: ((text: string, was: string, ctx: Context) => Promise<unknown>) | undefined;
 }) {
+	const { t } = useMessages(messages);
 	const action = useAction();
+	const [open, setOpen] = useState(false);
+	const field = useId();
 	const [draft, setDraft] = useState<{ readonly text: string; readonly was: string }>();
 	const write = async () => {
 		// One write at a time: the next starts from the text this one saves.
@@ -352,16 +343,34 @@ function EditedText({
 		const timer = setTimeout(writeNow, SAVE_AFTER_MS);
 		return () => clearTimeout(timer);
 	}, [text, pending]);
+	const shown = text ?? value;
 	return (
-		<section className={styles.field}>
-			<h3 className={styles.fieldTitle}>{title}</h3>
-			{save === undefined ? (
-				<Text>{value === "" ? none : value}</Text>
-			) : (
+		<section className={styles.text}>
+			<button
+				aria-controls={field}
+				aria-expanded={open}
+				className={styles.textHead}
+				data-projects-open={name}
+				onClick={() => setOpen(!open)}
+				type="button"
+			>
+				{open ? <ExpandMoreIcon /> : <ChevronRightIcon />}
+				<span className={styles.textTitle}>{title}</span>
+				{open ? null : (
+					<span className={styles.textPreview}>
+						{shown.trim() === ""
+							? t("none")
+							: shown.trim().replace(/^- /, "").replace(/\n- /g, " · ").replace(/\s+/g, " ")}
+					</span>
+				)}
+			</button>
+			{open ? (
 				<TextArea
 					aria-label={title}
+					autoFocus={save !== undefined}
 					className={styles.instructions}
 					data-projects-text={name}
+					id={field}
 					maxLength={max}
 					onBlur={() => void write()}
 					onChange={(event) => {
@@ -369,13 +378,39 @@ function EditedText({
 						setDraft((now) => ({ text: typed, was: now?.was ?? value }));
 					}}
 					placeholder={hint}
+					readOnly={save === undefined}
 					rows={3}
-					value={text ?? value}
+					value={shown}
 				/>
-			)}
+			) : null}
 			<ErrorLine text={action.error} />
 		</section>
 	);
+}
+
+/** Whether something the project takes is being dragged over the page: a row (`type`), or files from the computer. */
+function useDragging(type: string): boolean {
+	const [dragging, setDragging] = useState(false);
+	useEffect(() => {
+		const start = ({ dataTransfer }: globalThis.DragEvent) =>
+			setDragging(dataTransfer?.types.includes(type) === true || dataTransfer?.types.includes("Files") === true);
+		// Left the window: no element is entered. A drop or an Escape ends it too.
+		const leave = ({ relatedTarget }: globalThis.DragEvent) => {
+			if (relatedTarget === null) setDragging(false);
+		};
+		const end = () => setDragging(false);
+		document.addEventListener("dragenter", start);
+		document.addEventListener("dragleave", leave);
+		document.addEventListener("dragend", end);
+		document.addEventListener("drop", end, true);
+		return () => {
+			document.removeEventListener("dragenter", start);
+			document.removeEventListener("dragleave", leave);
+			document.removeEventListener("dragend", end);
+			document.removeEventListener("drop", end, true);
+		};
+	}, [type]);
+	return dragging;
 }
 
 function SortButton({
@@ -428,7 +463,7 @@ function ItemRow({
 		item.kind === "thing" ? iconOf(item.thingKind as never) : item.kind === "folder" ? FolderIcon : DescriptionIcon;
 	const about =
 		item.kind === "thing"
-			? t("created", names.kind(item.thingKind as never))
+			? names.kind(item.thingKind as never)
 			: item.kind === "missing"
 				? t("missing")
 				: item.kind === "folder"

@@ -17,17 +17,16 @@ orchestrator, which splits the work into threads. The threads are the session's 
   - Under a thread, **what it made**: pull requests with their state and checks, files, and small pictures.
 - **Ways to begin**, in a new project's empty chat. Each puts a first message in the composer for you to change.
 - **Context**, the panel's other tab:
-  - **Instructions** the orchestrator and all threads follow.
-  - **Memory**, which the orchestrator and all threads read and add to: decisions, requirements, pitfalls. You can edit
-    it too.
-  - **Where threads run**: the machines threads may start on, each with a folder and, if you like, Boxery VMs for builds
-    and tests. With none ticked, threads run where the project does. With some ticked, starting one anywhere else is
-    refused. A thread on another machine shows that machine in the list.
-  - **Follow up on pull requests**, on at first (below).
-  - **Pinned** files and artifacts, which they are told to read first. Drag a row or a file from your computer there, or
-    press a row's pin.
-  - **All files**: the project's folder, artifacts, files agents added, and what you add with **+** or by dropping it.
+  - **Instructions** for the orchestrator and all threads, and the **Memory** they share: decisions, requirements,
+    pitfalls. Each is one line until you open it. You can edit both.
+  - **Pinned** files and artifacts, which agents are told to read first. Press a row's pin, or drag a row or a file from
+    your computer: the place to drop it shows while you drag.
+  - **Files**: the project's folder, artifacts, files agents added, and what you add with **+** or by dropping it.
     A folder Pi made for the project lists its files; any other folder, such as a repository, is one row.
+- **Settings**, behind the gear:
+  - **Threads run on**: the machines threads may start on, with the folder they start in and **VMs** for builds and tests
+    in Boxery. Starting a thread on any other machine is refused. A thread on another machine shows it in the list.
+  - **Follow up on pull requests**, on at first (below).
 - **Threads that follow up on their pull requests.** Every two minutes Pi looks at the open pull requests that threads
   opened with `gh pr create`. When checks fail, the branch conflicts, or someone who can write to the repository reviews
   or comments, the thread that opened it is told and goes on working.

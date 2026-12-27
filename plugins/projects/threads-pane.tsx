@@ -12,6 +12,7 @@ import {
 	NotAvailable,
 	type RouteShape,
 	SearchField,
+	SettingsIcon,
 	useAction,
 	useHeld,
 	useMessages,
@@ -42,19 +43,21 @@ import { useProject } from "./project-hold.ts";
 import styles from "./projects.module.css";
 import { usePullRefresh } from "./pull-refresh.ts";
 import { useIsNew, useSee } from "./seen.ts";
+import { SettingsView } from "./settings-view.tsx";
 import { ThreadRow } from "./thread-row.tsx";
 import { GROUPS, type Group, threadGroups } from "./threads.ts";
 import { useWaiting, type Waiting } from "./waiting.ts";
 
-/** The panel's piece of the address: none, `context`, or `thread/<conversation>`, checked. */
+/** The panel's piece of the address: none, `context`, `settings`, or `thread/<conversation>`, checked. */
 export const threadsRoute: RouteShape<ThreadsSpot> = {
 	parse: ([first, key, ...inner]) => {
 		if (first === undefined) return { value: undefined, inner: [] };
-		if (first === "context" && key === undefined) return { value: { kind: "context" }, inner: [] };
+		if ((first === "context" || first === "settings") && key === undefined)
+			return { value: { kind: first }, inner: [] };
 		if (first !== "thread" || key === undefined || checkValue(ConversationKey, key) !== undefined) return undefined;
 		return { value: { kind: "thread", conversation: key as ConversationKey }, inner };
 	},
-	format: (spot) => (spot === undefined ? [] : spot.kind === "context" ? ["context"] : ["thread", spot.conversation]),
+	format: (spot) => (spot === undefined ? [] : spot.kind !== "thread" ? [spot.kind] : ["thread", spot.conversation]),
 };
 
 const AGENT_READ = ["subagents", "archivedSubagents"] as const;
@@ -99,12 +102,12 @@ function Panel({
 				session={session}
 			/>
 		);
-	const context = spot?.kind === "context";
+	const shown = spot?.kind ?? "threads";
 	return (
 		<div className={styles.panel} data-projects-panel="">
 			<div className={styles.panelHead}>
 				<Button
-					aria-pressed={!context}
+					aria-pressed={shown === "threads"}
 					className={styles.tab}
 					hierarchy="tertiary"
 					onClick={() => route.replace(undefined)}
@@ -117,16 +120,29 @@ function Panel({
 					)}
 				</Button>
 				<Button
-					aria-pressed={context}
+					aria-pressed={shown === "context"}
 					className={styles.tab}
 					hierarchy="tertiary"
 					onClick={() => route.replace({ kind: "context" })}
 				>
 					{t("context")}
 				</Button>
+				<IconButton
+					aria-label={t("settings")}
+					aria-pressed={shown === "settings"}
+					className={styles.gear}
+					data-projects-gear=""
+					density="compact"
+					hierarchy="tertiary"
+					onClick={() => route.replace(shown === "settings" ? undefined : { kind: "settings" })}
+				>
+					<SettingsIcon />
+				</IconButton>
 			</div>
-			{context ? (
+			{shown === "context" ? (
 				<ContextView agent={agent} session={session} />
+			) : shown === "settings" ? (
+				<SettingsView session={session} />
 			) : (
 				<ThreadList
 					agent={agent}

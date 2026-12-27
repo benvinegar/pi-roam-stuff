@@ -16,5 +16,5 @@ export function placeLine({ name, machine, folder }: Place, threads: number): st
 export function notHere(machine: string | undefined, places: readonly Place[]): string | undefined {
 	if (places.length === 0 || places.some((place) => place.machine === machine)) return undefined;
 	const lines = places.map((place) => placeLine(place, 0).replace(/ \(.*\)$/, "")).join("; ");
-	return `projects: the person chose where this project's threads run. Start it with one of these: ${lines}. If the work can only be done elsewhere, ask the person to tick that machine under Context.`;
+	return `projects: the person chose where this project's threads run. Start it with one of these: ${lines}. If the work can only be done elsewhere, ask the person to tick that machine in the project's settings (the gear beside Context).`;
 }

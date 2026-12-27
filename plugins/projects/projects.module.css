@@ -735,17 +735,130 @@
 	color: var(--semantic-color-text-warning);
 }
 
-.place {
+.gear {
+	margin-inline-start: auto;
+}
+
+.gear[aria-pressed="true"] {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+
+.texts {
 	display: flex;
 	flex-direction: column;
 }
 
-/* A ticked machine's own settings, under its name. */
-.placeMore {
+.text {
 	display: flex;
 	flex-direction: column;
-	align-items: start;
-	padding-inline-start: var(--semantic-dimension-space-padding-medium);
+	min-inline-size: 0;
+}
+
+/* A text as one line: its name, and as much of it as fits. */
+.textHead {
+	display: grid;
+	grid-template-columns: 1rem auto minmax(0, 1fr);
+	align-items: center;
+	column-gap: var(--semantic-dimension-space-gap-x-small);
+	min-block-size: var(--semantic-dimension-size-medium);
+	padding: 0;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: transparent;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+	cursor: pointer;
+}
+
+.textHead svg {
+	inline-size: 1rem;
+	block-size: 1rem;
+	color: var(--semantic-color-icon-secondary);
+}
+
+.textPreview {
+	overflow: hidden;
+	color: var(--semantic-color-text-secondary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* A machine as one line: its tick and name, then where threads start and what they use. */
+.machineLine {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: var(--semantic-dimension-size-large);
+}
+
+.tick {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-inline-size: 0;
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.folder,
+.toggle,
+.quietLink {
+	min-block-size: 1.75rem;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: transparent;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	cursor: pointer;
+}
+
+.folder {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	max-inline-size: 50%;
+	padding-inline: 0.5rem;
+}
+
+.folder svg {
+	flex: none;
+	inline-size: 1rem;
+	block-size: 1rem;
+}
+
+.toggle {
+	padding-inline: 0.5rem;
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+}
+
+.toggle[aria-pressed="true"] {
+	border-color: transparent;
+	background: var(--semantic-color-background-fill-primary-information);
+	color: var(--semantic-color-text-on-primary-fill);
+}
+
+.quietLink {
+	padding: 0;
+}
+
+:is(.folder, .toggle):disabled {
+	cursor: default;
+}
+
+:is(.folder, .toggle, .quietLink, .textHead):focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+}
+
+@media (hover: hover) {
+	:is(.folder, .quietLink):hover:not(:disabled) {
+		color: var(--semantic-color-text-primary);
+		text-decoration: underline;
+	}
+
+	.textHead:hover {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
 }
 
 .machine {
