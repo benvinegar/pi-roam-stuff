@@ -3,7 +3,14 @@
 
 import type { Context } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
-import { CheckIcon, CloseSmallIcon, DescriptionIcon, Menu, useMessages } from "@earendil-works/pi-roam/v1/web";
+import {
+	CheckIcon,
+	CloseSmallIcon,
+	ComputerIcon,
+	DescriptionIcon,
+	Menu,
+	useMessages,
+} from "@earendil-works/pi-roam/v1/web";
 import { SessionMark, TimeAgo, useFailureWords } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { ProjectFile } from "./contract.ts";
 import { fileKey, fileName } from "./items.ts";
@@ -20,12 +27,15 @@ const OTHERS = 2;
 export function ThreadRow({
 	thread,
 	isNew,
+	machine,
 	onOpen,
 	onFile,
 	url,
 }: {
 	readonly thread: Thread;
 	readonly isNew: boolean;
+	/** The machine it runs on, when that isn't the project's own. */
+	readonly machine: string | undefined;
 	readonly onOpen: (conversation: ConversationKey) => void;
 	/** Opens a file it made; left out where the session shows without an area. */
 	readonly onFile: ((file: ProjectFile) => void) | undefined;
@@ -38,7 +48,7 @@ export function ThreadRow({
 	const files = onFile === undefined ? [] : thread.files;
 	const pictures = files.filter(({ path }) => isPicture(path)).slice(0, PICTURES);
 	const others = files.filter(({ path }) => !isPicture(path)).slice(0, OTHERS);
-	const chips = thread.pulls.length + others.length > 0;
+	const chips = thread.pulls.length + others.length > 0 || machine !== undefined;
 	return (
 		<div className={styles.threadRow}>
 			<button
@@ -66,6 +76,12 @@ export function ThreadRow({
 				<div className={styles.outputs} data-projects-outputs="">
 					{chips ? (
 						<div className={styles.output}>
+							{machine === undefined ? null : (
+								<span className={styles.machine} data-projects-machine="">
+									<ComputerIcon />
+									{machine}
+								</span>
+							)}
 							{pullGroups(thread.pulls).map((group) =>
 								group.pulls.length === 1 ? (
 									<PullLink key={group.pulls[0]!.url} pull={group.pulls[0]!} />

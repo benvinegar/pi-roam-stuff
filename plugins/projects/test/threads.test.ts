@@ -4,6 +4,8 @@ import { it } from "node:test";
 import type { EpochMs } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import type { SubagentRow } from "@earendil-works/pi-roam/v1/sessions";
+import type { Place } from "../contract.ts";
+import { notHere, placeLine } from "../places.ts";
 import { projectPrompt, waitsForThread } from "../prompt.ts";
 import { pullNow } from "../pulls.ts";
 import { pullsIn } from "../pulls-in.ts";
@@ -69,10 +71,17 @@ it("shows the question over the note, and searches both names and lines", () => 
 });
 
 it("tells the two roles apart, and adds what a person gave the project only when there is some", () => {
-	const nothing = { instructions: " ", memory: "", pins: [], files: [] };
+	const nothing = { instructions: " ", memory: "", places: [], vm: false, pins: [], files: [] };
 	assert.match(projectPrompt("orchestrator", nothing, tools), /you are its orchestrator/);
 	assert.doesNotMatch(projectPrompt("orchestrator", nothing, tools), /as a person wrote them|Pinned in|Also added/);
-	const context = { instructions: "Ship it", memory: "- Use bun", pins: ["/w/brief.md"], files: ["/w/a.png"] };
+	const context = {
+		instructions: "Ship it",
+		memory: "- Use bun",
+		places: ["hornet"],
+		vm: false,
+		pins: ["/w/brief.md"],
+		files: ["/w/a.png"],
+	};
 	assert.match(
 		projectPrompt("thread", context, tools),
 		/You are a thread[\s\S]*Ship it[\s\S]*- Use bun[\s\S]*Pinned[\s\S]*- \/w\/brief\.md[\s\S]*- \/w\/a\.png$/,
@@ -140,4 +149,21 @@ it("reads GitHub's answer, whatever it holds", () => {
 	);
 	assert.equal(of({ state: "MERGED" }).state, "merged");
 	assert.equal(pullNow("not json").is.state, "unknown");
+});
+
+it("keeps threads to the machines the person ticked, and says which", () => {
+	const hornet = { machine: "h", name: "hornet", folder: "/home/ben", vms: true } as Place;
+	assert.equal(notHere("mac", []), undefined, "none ticked: where the project runs");
+	assert.equal(notHere("h", [hornet]), undefined);
+	assert.match(notHere("mac", [hornet]) ?? "", /hornet: `location: \{ machine: "h", folder: "\/home\/ben" \}`/);
+	assert.match(placeLine(hornet, 2), /\(2 open threads\)/);
+});
+
+it("tells only a thread on a machine with VMs to use one, and only the orchestrator where to start threads", () => {
+	const context = { instructions: "", memory: "", places: ["hornet: x"], vm: true, pins: [], files: [] };
+	assert.match(projectPrompt("thread", context, tools), /boxery lease acquire[\s\S]*boxery new/);
+	assert.doesNotMatch(projectPrompt("thread", { ...context, vm: false }, tools), /boxery/);
+	assert.doesNotMatch(projectPrompt("thread", context, tools), /hornet/);
+	assert.match(projectPrompt("orchestrator", context, tools), /- hornet: x/);
+	assert.doesNotMatch(projectPrompt("orchestrator", context, tools), /boxery/);
 });

@@ -7,7 +7,15 @@ import { chmod, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
-import { BACKGROUND_CONTEXT as context, PI_WORKSPACE, Workspace } from "@earendil-works/pi-roam/v1";
+import {
+	BACKGROUND_CONTEXT as context,
+	idOf,
+	PI_WORKSPACE,
+	ThingsList,
+	until,
+	Workspace,
+	type WorkspaceId,
+} from "@earendil-works/pi-roam/v1";
 import {
 	callAnswer,
 	DESKTOP,
@@ -17,6 +25,7 @@ import {
 	TEST_MODEL_PROVIDER,
 	testModelProvider,
 } from "@earendil-works/pi-roam/v1/testing";
+import { type Place, ProjectKind } from "../contract.ts";
 import { pluginCopy } from "./plugin-copy.ts";
 
 let copy: Awaited<ReturnType<typeof pluginCopy>>;
@@ -80,7 +89,7 @@ it("runs a project from its first message to a resolved thread", async () => {
 					code: 'const task = "Send comments to the agent."; let name = "It waited"; try { await tools.pi__subagents__tools__spawn({ name, task, once: true }); } catch (error) { if (String(error).includes("never waits")) name = "Export comments"; } return await tools.pi__subagents__tools__spawn({ name, task });',
 				}),
 				callAnswer("codemode", {
-					code: 'const here = (await tools.bash({ command: "mkdir -p films outside && echo one > notes.md && echo two > films/cut.txt && pwd" })).output.trim(); await tools.benv__projects__project__add_files({ paths: [here + "/films/cut.txt"] }); await tools.benv__projects__project__remember({ line: "Films are 1080p" }); await tools.pi__markdown_documents__document__make({ name: "Film studio", markdown: "# Films" }); const png = "iVBORw0KGgoAAAANSUhEUgAAAKAAAABkCAIAAACO1KzYAAABD0lEQVR42u3cMQ0AIAxFwapjwRpeWNCEjnro0KG5hP0n79aG+HeX3zqv/Oz27IbQgIUGLDRgwIDtArYL2C5gwEIDFhqw0IDtArYL2C5gwEIDFhqw0IABtwKLNXsXMGChAQsNGDBgu4DtArYLGLDQgIUGLDRgu4DtArYLGLDQgIUGLDRgwL3AYrmqFBqw0IABA7YL2C5gu4ABCw1YaMBCA7YL2C5gu4ABCw1YaMBCAwYM2K5/suy6qrQLGLDQgIUGLDRgu4DtArYLGLDQgIUGLDRgu4DtArYLGLDQgIUGLLR/siC5qrQL2C5gu4ABCw1YaMBCA7YL2C5gu4ABCw1YaMBCAwYM2C5gu4ABCz16NwETKTm39+H1IwAAAABJRU5ErkJggg=="; await tools.bash({ command: "echo " + png + " | base64 -d > frame.png; gh pr create --fill" }); await tools.benv__projects__project__add_files({ paths: [here + "/frame.png"] }); for (const n of [21, 22, 23]) await tools.benv__projects__project__note({ line: "The export works", status: "ready", pull_request: "https://github.com/acme/films/pull/" + n });  return await tools.pi__things__workspace__ask({ question: "Should resolved comments be sent too?", choices: ["Yes", "No"] });',
+					code: 'const here = (await tools.bash({ command: "mkdir -p films outside && echo one > notes.md && echo two > films/cut.txt && pwd" })).output.trim(); await tools.benv__projects__project__add_files({ paths: [here + "/films/cut.txt"] }); await tools.benv__projects__project__remember({ line: "Films are 1080p" }); await tools.bash({ command: "git init -q repo && cd repo && git -c user.name=T -c user.email=t@t commit -qm one --allow-empty" }); const tree = await tools.benv__projects__project__make_worktree({ repo: here + "/repo", branch: "t" + Date.now() + Math.floor(Math.random() * 1e6) }); const now = (await tools.bash({ command: "pwd" })).output.trim(); await tools.benv__projects__project__remove_worktree({ folder: tree.folder }); const back = (await tools.bash({ command: "pwd" })).output.trim(); if (now === tree.folder && back.endsWith("/repo")) await tools.benv__projects__project__remember({ line: "A thread moved" }); await tools.pi__markdown_documents__document__make({ name: "Film studio", markdown: "# Films" }); const png = "iVBORw0KGgoAAAANSUhEUgAAAKAAAABkCAIAAACO1KzYAAABD0lEQVR42u3cMQ0AIAxFwapjwRpeWNCEjnro0KG5hP0n79aG+HeX3zqv/Oz27IbQgIUGLDRgwIDtArYL2C5gwEIDFhqw0IDtArYL2C5gwEIDFhqw0IABtwKLNXsXMGChAQsNGDBgu4DtArYLGLDQgIUGLDRgu4DtArYLGLDQgIUGLDRgwL3AYrmqFBqw0IABA7YL2C5gu4ABCw1YaMBCA7YL2C5gu4ABCw1YaMBCAwYM2K5/suy6qrQLGLDQgIUGLDRgu4DtArYLGLDQgIUGLDRgu4DtArYLGLDQgIUGLLR/siC5qrQL2C5gu4ABCw1YaMBCA7YL2C5gu4ABCw1YaMBCAwYM2C5gu4ABCz16NwETKTm39+H1IwAAAABJRU5ErkJggg=="; await tools.bash({ command: "echo " + png + " | base64 -d > frame.png; gh pr create --fill" }); await tools.benv__projects__project__add_files({ paths: [here + "/frame.png"] }); for (const n of [21, 22, 23]) await tools.benv__projects__project__note({ line: "The export works", status: "ready", pull_request: "https://github.com/acme/films/pull/" + n });  return await tools.pi__things__workspace__ask({ question: "Should resolved comments be sent too?", choices: ["Yes", "No"] });',
 				}),
 				"The export works. I need one decision.",
 				"I started a thread for the export.",
@@ -155,6 +164,7 @@ it("runs a project from its first message to a resolved thread", async () => {
 	// What an agent remembered, and a person's addition to it.
 	const memory = "document.querySelector('[data-projects-text=\"memory\"]')";
 	await browser.wait(`${memory}.value.includes('- Films are 1080p')`);
+	await browser.wait(`${memory}.value.includes('- A thread moved')`);
 	await browser.type("[data-projects-text='memory']", " and 24 fps");
 	await browser.evaluate("new Promise((done) => setTimeout(done, 1500))");
 	// A picture uploaded through the + menu's input gets a thumbnail.
@@ -223,4 +233,57 @@ it("runs a project from its first message to a resolved thread", async () => {
 	await browser.wait("document.querySelector('[data-coding-places] [data-coding-item]').checkVisibility()");
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
+});
+
+it("refuses a thread on a machine the person didn't tick", async () => {
+	const { server, browser } = page;
+	const pi = await server.host.root(
+		async (ctx) => (await ctx.get(Workspace, { workspace: PI_WORKSPACE })).info.value.workspace,
+		context,
+	);
+	await testModelProvider(
+		server,
+		{
+			workspace: pi,
+			by: page.as,
+			script: [
+				callAnswer("codemode", {
+					code: 'try { await tools.pi__subagents__tools__spawn({ name: "Here", task: "Go." }); } catch (error) { await tools.benv__projects__project__remember({ line: String(error).slice(0, 300) }); } return 1;',
+				}),
+				"Done.",
+			],
+		},
+		context,
+	);
+	await page.open(`/w/${pi}?app=pi.coding.app`);
+	await browser.settled("[data-projects-new]");
+	await browser.click("[data-projects-new]");
+	await browser.settled('input[aria-label="Project name"]');
+	await browser.type('input[aria-label="Project name"]', "Spread");
+	await browser.click('[data-sheet-frame] button[type="submit"]');
+	await browser.settled("[data-projects-panel]");
+	const session = (await browser.evaluate("location.pathname.split('/')[3]")) as WorkspaceId;
+	await server.host.root(
+		async (ctx) => {
+			const things = await ctx.get(ThingsList, { workspace: session, kind: ProjectKind.name, from: "" });
+			const { rows } = await until(things.list, (list) => list.rows.length > 0, ctx);
+			const project = await ctx.get(ProjectKind.contract, {
+				workspace: session,
+				thing: idOf(ProjectKind, rows[0]!)!,
+			});
+			const machine = "another-machine" as Place["machine"];
+			await project.setPlace!({ machine, place: { machine, name: "hornet", folder: "/home/ben", vms: true } }, ctx);
+		},
+		context,
+		{ principal: page.as },
+	);
+	await browser.type('[data-coding-session] [contenteditable="true"]', "Go.");
+	await browser.enter();
+	await browser.click('[data-projects-panel] [aria-pressed="false"]');
+	await browser.wait("document.querySelector('[data-projects-text=\"memory\"]')?.value.includes('chose where')");
+	await browser.settled("[data-projects-places]");
+	await shot("8-places");
+	// That machine isn't this Pi's: it can still be unticked.
+	await browser.wait("document.querySelector('[data-projects-places]').textContent.includes('No longer available')");
+	assert.deepEqual(browser.errors, []);
 });

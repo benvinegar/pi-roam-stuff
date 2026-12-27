@@ -9,6 +9,7 @@ import { useConversationLocation } from "@earendil-works/pi-roam/v1/web/sessions
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { type Pin, type ProjectFile, SessionItems } from "./contract.ts";
 import { fileKey, fileName, type Item, sameFile, thingKey } from "./items.ts";
+import { useMachineFiles } from "./machine-files.tsx";
 
 const HOME = ["home"] as const;
 const LISTING = ["entries", "status"] as const;
@@ -45,29 +46,34 @@ export function useProjectFiles(session: SessionId, files: readonly ProjectFile[
 	const [reads, setReads] = useState<ReadonlyMap<string, Read>>(new Map());
 	const [turn, setTurn] = useState(0);
 	const { overlap } = useAction(machine);
+	const machines = useMemo(() => added.map((file) => file.machine), [added]);
+	const own = where?.machine;
+	const [byMachine, holders] = useMachineFiles(session, own === undefined ? machines : [own, ...machines]);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: a new turn or a thread's run is what asks for a new read.
 	useEffect(() => {
-		if (machine === undefined || where === undefined) return;
 		let current = true;
-		const paths = added.filter((file) => file.machine === where.machine);
+		const paths = [...added];
 		if (where !== undefined && !scratch) paths.push({ machine: where.machine, path: where.folder });
 		void overlap((ctx) =>
 			Promise.all(
-				paths.map(async (file): Promise<readonly [string, Read]> => {
+				paths.map(async (file): Promise<readonly [string, Read][]> => {
+					const on = byMachine.get(file.machine);
+					// A machine out of reach says nothing about its files.
+					if (on === undefined) return [];
 					try {
-						return [fileKey(file), await machine.plain.info({ path: file.path }, ctx)];
+						return [[fileKey(file), await on.info(file.path, ctx)]];
 					} catch {
-						return [fileKey(file), "missing"];
+						return [[fileKey(file), "missing"]];
 					}
 				}),
 			),
 		).then((result) => {
-			if (current && result.kind === "done") setReads(new Map(result.value));
+			if (current && result.kind === "done") setReads(new Map(result.value.flat()));
 		});
 		return () => {
 			current = false;
 		};
-	}, [machine, overlap, where?.machine, where?.folder, scratch, added, turn, runs]);
+	}, [byMachine, overlap, where?.machine, where?.folder, scratch, added, turn, runs]);
 	useEffect(() => {
 		if (listing !== undefined && (turn > 0 || runs !== "")) void overlap((ctx) => listing.plain.refresh({}, ctx));
 	}, [listing, overlap, turn, runs]);
@@ -112,6 +118,8 @@ export function useProjectFiles(session: SessionId, files: readonly ProjectFile[
 		items,
 		where,
 		machine,
+		byMachine,
+		holders,
 		refresh: useCallback(() => setTurn((before) => before + 1), []),
 		/** The folder lists more than the panel shows. */
 		cut: status?.kind === "read" && status.count > (listing?.data.entries.rows.length ?? 0),

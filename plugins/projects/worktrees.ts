@@ -7,12 +7,25 @@ import { type Context, invalid } from "@earendil-works/pi-roam/v1";
 /** What a branch may be called: nothing git, a shell or a path would read as something else. */
 export const BRANCH_PATTERN = "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$";
 
-const TIMEOUT_SECONDS = 180;
+/** Long enough for a first clone. */
+const TIMEOUT_SECONDS = 600;
 const OUTPUT_MAX = 8_000;
 
-/** `$1` a folder in the repository, `$2` the branch. Prints the worktree's folder, what it starts from, and whether that is fresh. */
+/** A repository's address, for one that isn't on the machine yet: GitHub's, by https or ssh. */
+export const REPO_PATTERN = "^(https://github\\.com/|git@github\\.com:)[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$";
+
+/** `$1` a folder in the repository, or its address (cloned once per machine), `$2` the branch. Prints the worktree's folder, what it starts from, and whether that is fresh. */
 const MAKE = `set -e
-cd "$1"
+repo=$1
+case "$1" in https://github.com/*|git@github.com:*)
+	slug=\${1#*github.com?}; slug=\${slug%.git}
+	repo="$HOME/.pi-projects/.clones/$(printf %s "$slug" | tr / -)"
+	if [ ! -d "$repo/.git" ]; then
+		mkdir -p "$HOME/.pi-projects/.clones"
+		git clone --quiet -- "$1" "$repo" >&2 || gh repo clone "$slug" "$repo" -- --quiet >&2
+	fi ;;
+esac
+cd "$repo"
 common=$(git rev-parse --path-format=absolute --git-common-dir)
 fresh=no
 if git fetch --quiet origin 2>/dev/null; then fresh=yes; fi
@@ -28,7 +41,9 @@ cd "$1"
 common=$(git rev-parse --path-format=absolute --git-common-dir)
 folder=$(git rev-parse --show-toplevel)
 cd "$common"
-git worktree remove "$folder" >&2`;
+git worktree remove "$folder" >&2
+rmdir "$(dirname "$folder")" 2>/dev/null || true
+dirname "$common"`;
 
 export type Worktree = { readonly folder: string; readonly base: string; readonly fresh: boolean };
 
@@ -44,9 +59,9 @@ export async function makeWorktree(
 	return { folder, base, fresh: fresh === "yes" };
 }
 
-/** Removes the worktree at `folder`; its branch stays. */
-export async function removeWorktree(env: ExecutionEnv, folder: string, context: Context): Promise<void> {
-	await run(env, REMOVE, [folder], context);
+/** Removes the worktree at `folder`; its branch stays. Answers the repository's own folder. */
+export async function removeWorktree(env: ExecutionEnv, folder: string, context: Context): Promise<string> {
+	return (await run(env, REMOVE, [folder], context)).trim();
 }
 
 /** What `script` printed, run with `args`; its error's words when it fails. */

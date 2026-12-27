@@ -20,6 +20,8 @@ export type Thread = {
 	/** Durable's code of a failed run. */
 	readonly reason: string | undefined;
 	readonly at: EpochMs;
+	/** The machine it works on; none: nowhere. */
+	readonly machine: string | undefined;
 	/** What it made, the newest first. */
 	readonly files: readonly ProjectFile[];
 	readonly pulls: readonly ThreadPull[];
@@ -70,6 +72,7 @@ function threadOf(row: SubagentRow, { notes, outputs, pulls, questions }: Thread
 		line: (archived ? undefined : question) ?? notes[row.conversation]?.line,
 		reason: row.run.kind === "failed" ? row.run.reason : undefined,
 		at: row.lastActivityAt,
+		machine: row.location?.machine,
 	};
 }
 

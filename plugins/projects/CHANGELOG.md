@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0]
+
+- Choose which machines threads run on, and have their builds and tests run in Boxery VMs there. Threads show the machine
+  they run on.
+- Threads make their own worktree, on any machine, from a folder or a GitHub address.
+- Files and pictures made on any machine show in the project.
+
 ## [0.4.0]
 
 - Threads follow up on the pull requests they open: failed checks, conflicts and reviews wake them. Switch it off in

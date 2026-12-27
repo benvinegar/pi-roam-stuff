@@ -16,8 +16,9 @@ import {
 	useHeld,
 	useMessages,
 } from "@earendil-works/pi-roam/v1/web";
+import { useMachines } from "@earendil-works/pi-roam/v1/web/environments";
 import { FilePane } from "@earendil-works/pi-roam/v1/web/files";
-import { type SessionAgent, useSessionAgent } from "@earendil-works/pi-roam/v1/web/sessions";
+import { type SessionAgent, useConversationLocation, useSessionAgent } from "@earendil-works/pi-roam/v1/web/sessions";
 import {
 	AttachDrop,
 	type Quote,
@@ -32,8 +33,8 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { Artifacts } from "./artifacts.tsx";
 import { ContextView } from "./context-view.tsx";
 import type { ThreadsSpot } from "./contract.web.ts";
-import { useFileUrl } from "./file-url.ts";
 import { Heading } from "./heading.tsx";
+import { pictureUrl, useMachineFiles } from "./machine-files.tsx";
 import { messages } from "./messages.ts";
 import { NoThreads } from "./no-threads.tsx";
 import { NotProject } from "./not-project.tsx";
@@ -173,11 +174,23 @@ function ThreadList({
 	);
 	usePullRefresh(held, outputs);
 	const side = useSessionSide();
-	const file = useFileUrl(session);
+	const location = useConversationLocation(session, undefined);
+	const own = location.kind === "ready" ? location.chosen?.machine : undefined;
+	const machines = useMachines(session);
+	const nameOf = (machine: string | undefined) =>
+		machine === undefined || machine === own || machines.kind !== "ready"
+			? undefined
+			: machines.rows.find((row) => row.machine === machine)?.name;
+	const made = Object.values(outputs).flatMap((output) => output.files);
+	const [byMachine, holders] = useMachineFiles(
+		session,
+		made.map(({ machine }) => machine),
+	);
 	const searching = query.trim() !== "";
 	const none = GROUPS.every((group) => groups.get(group)?.length === 0);
 	return (
 		<>
+			{holders}
 			<div className={styles.search}>
 				<SearchField autoFocus={false} onChange={setQuery} placeholder={t("searchThreads")} value={query} />
 			</div>
@@ -207,11 +220,12 @@ function ThreadList({
 											onFile={
 												side === undefined
 													? undefined
-													: (made) => side.open(FilePane, made, { pending: true })
+													: (output) => side.open(FilePane, output, { pending: true })
 											}
 											onOpen={onOpen}
 											thread={thread}
-											url={file}
+											machine={nameOf(thread.machine)}
+											url={(file, ctx) => pictureUrl(byMachine, file, ctx)}
 										/>
 									))}
 						</section>

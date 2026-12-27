@@ -83,6 +83,10 @@ export type PullState = Static<typeof PullState>;
 export const Pulls = map(obj({ is: PullState, at: int<EpochMs>({ min: 0 }) }));
 export type Pulls = Static<typeof Pulls>;
 
+/** A machine threads may run on: where they start on it, and whether builds and tests go to a Boxery VM there. */
+export const Place = obj({ machine: MachineId, name: str({ max: 200 }), folder: FilePath, vms: bool() });
+export type Place = Static<typeof Place>;
+
 /** The longest shared memory: all of it is in every request of the project's agents. */
 export const MEMORY_MAX = 12_000;
 
@@ -147,6 +151,7 @@ export const ProjectKind = projectsPlugin.thing("project", {
 		pulls: Pulls,
 		memory: str({ max: MEMORY_MAX }),
 		reacts: bool(),
+		places: arr(Place),
 	},
 	methods: {
 		setGoal: method(obj({ goal: str({ max: GOAL_MAX }) })),
@@ -166,6 +171,8 @@ export const ProjectKind = projectsPlugin.thing("project", {
 		editMemory: method(obj({ old: str({ min: 1 }), new: str() })),
 		/** Writes the memory a person edited from `was`; lines added meanwhile stay, any other change refuses it. */
 		setMemory: method(obj({ memory: str({ max: MEMORY_MAX }), was: str({ max: MEMORY_MAX }) })),
+		/** Lets threads run on a machine, changes how, or (none given) no longer lets them. */
+		setPlace: method(obj({ machine: MachineId, place: opt(Place) })),
 		/** Whether threads hear of their pull requests. */
 		setReacts: method(obj({ reacts: bool() })),
 		/** What is new on GitHub for the threads that opened pull requests, and that a thread was told of it. */
@@ -181,7 +188,7 @@ export const ProjectKind = projectsPlugin.thing("project", {
 	ticks: {
 		read: {
 			label: messages.message("tickRead"),
-			gives: ["goal", "notes", "files", "pins", "outputs", "pulls", "refreshPulls", "memory", "reacts"],
+			gives: ["goal", "notes", "files", "pins", "outputs", "pulls", "refreshPulls", "memory", "reacts", "places"],
 			atLeast: viewer,
 		},
 		write: {
@@ -193,7 +200,7 @@ export const ProjectKind = projectsPlugin.thing("project", {
 		edit: {
 			label: messages.message("tickEdit"),
 			for: "people",
-			gives: ["read", "setGoal", "addFiles", "removeFile", "setPin", "setMemory", "setReacts"],
+			gives: ["read", "setGoal", "addFiles", "removeFile", "setPin", "setMemory", "setReacts", "setPlace"],
 			atLeast: editor,
 		},
 	},

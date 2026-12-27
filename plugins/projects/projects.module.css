@@ -698,3 +698,29 @@
 .tile[data-tile="needs"] > :last-child {
 	color: var(--semantic-color-text-warning);
 }
+
+.place {
+	display: flex;
+	flex-direction: column;
+}
+
+/* A ticked machine's own settings, under its name. */
+.placeMore {
+	display: flex;
+	flex-direction: column;
+	align-items: start;
+	padding-inline-start: var(--semantic-dimension-space-padding-medium);
+}
+
+.machine {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3125rem;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.machine svg {
+	inline-size: 1rem;
+	block-size: 1rem;
+}

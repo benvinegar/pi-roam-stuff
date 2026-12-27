@@ -20,6 +20,9 @@ orchestrator, which splits the work into threads. The threads are the session's 
   - **Instructions** the orchestrator and all threads follow.
   - **Memory**, which the orchestrator and all threads read and add to: decisions, requirements, pitfalls. You can edit
     it too.
+  - **Where threads run**: the machines threads may start on, each with a folder and, if you like, Boxery VMs for builds
+    and tests. With none ticked, threads run where the project does. With some ticked, starting one anywhere else is
+    refused. A thread on another machine shows that machine in the list.
   - **Follow up on pull requests**, on at first (below).
   - **Pinned** files and artifacts, which they are told to read first. Drag a row or a file from your computer there, or
     press a row's pin.
@@ -28,8 +31,8 @@ orchestrator, which splits the work into threads. The threads are the session's 
 - **Threads that follow up on their pull requests.** Every two minutes Pi looks at the open pull requests that threads
   opened with `gh pr create`. When checks fail, the branch conflicts, or someone who can write to the repository reviews
   or comments, the thread that opened it is told and goes on working.
-- **A worktree per thread.** The orchestrator gives each thread that changes code its own branch and folder, under
-  `~/.pi-projects`, so threads never write over each other.
+- **A worktree per thread.** A thread that changes code makes a branch and folder of its own under `~/.pi-projects` on
+  its machine, cloning the repository there first if needed, so threads never write over each other.
 - **Instructions for the agents.** The orchestrator is told to give work to threads and stay free to talk, and calls
   that would make it wait for a thread are refused. Threads are
   told to keep their line in the list current and to ask you when only you can decide.
@@ -51,6 +54,9 @@ To turn an existing session into a project, open **Threads** from its **+** menu
 - Failed checks and conflicts of one pull request wake its thread at most five times. Comments by the pull request's
   author, by bots and by people who can't write to the repository never do: anyone may write on a public repository, and
   a thread has your machine's tools. To steer a thread yourself, write to it in Pi.
+- On another machine run a thread's commands, files and VMs. The agent itself is part of Pi and stays where Pi runs, so
+  Pi has to keep running. It is light: the model runs elsewhere.
+- Threads are told to use a Boxery VM, not forced to. Boxery and `gh` must be set up on that machine.
 - Pull requests are followed only while Pi is running.
 - Adding a file doesn't copy it. Removing it from the project leaves the file where it is.
 - An artifact shows when it was created: Pi doesn't say when one was last edited.

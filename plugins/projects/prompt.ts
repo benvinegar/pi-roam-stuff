@@ -30,6 +30,10 @@ export function waitsForThread(name: string, args: Readonly<Record<string, unkno
 export type ProjectContext = {
 	readonly instructions: string;
 	readonly memory: string;
+	/** The machines threads may run on, a line each; none: where the project does. */
+	readonly places: readonly string[];
+	/** Whether this conversation's builds and tests go to a Boxery VM. */
+	readonly vm: boolean;
 	readonly pins: readonly string[];
 	readonly files: readonly string[];
 };
@@ -40,7 +44,7 @@ const FILES_LISTED = 40;
 /** The section of a project's prompt for its orchestrator or one of its threads. */
 export function projectPrompt(role: "orchestrator" | "thread", context: ProjectContext, names: ToolNames): string {
 	const lines = role === "orchestrator" ? orchestrator(names) : thread(names);
-	const { instructions, memory, pins, files } = context;
+	const { instructions, memory, places, vm, pins, files } = context;
 	if (instructions.trim() !== "")
 		lines.push("", "The project's instructions, as a person wrote them:", instructions.trim());
 	lines.push(
@@ -48,6 +52,13 @@ export function projectPrompt(role: "orchestrator" | "thread", context: ProjectC
 		`The project has a shared memory that you and all its other agents read. Threads don't see each other's conversations, so what others must know goes there: decisions with their reason, requirements, pitfalls, what the person prefers. Add a line with ${names.remember} when you learn one, and correct what is no longer true with ${names.editMemory}. Leave out progress, and what the code or the instructions say already.`,
 		memory.trim() === "" ? "It is empty so far." : `The shared memory now:\n${memory.trim()}`,
 	);
+	if (role === "orchestrator" && places.length > 0)
+		lines.push(
+			"",
+			"The person chose where threads run, so that no one machine carries all the work. Start every thread with one of these locations, the one with the fewest open threads first unless the work needs a certain machine. Files are not shared between machines: say where things are.",
+			...listed(places),
+		);
+	if (role === "thread" && vm) lines.push("", ...VM);
 	if (pins.length > 0)
 		lines.push("", "Pinned in the project. Read what bears on your work before you start:", ...listed(pins));
 	if (files.length > 0)
@@ -55,18 +66,28 @@ export function projectPrompt(role: "orchestrator" | "thread", context: ProjectC
 	return lines.join("\n");
 }
 
+/** How a thread keeps heavy work off a machine that has Boxery. */
+const VM = [
+	"On this machine, builds, tests, dev servers, browsers and package installs run in a Boxery VM of your own, never on the machine itself. Git, `gh` and reading or editing files stay here.",
+	"- When you first need one, borrow a ready VM: `boxery lease acquire --ttl 3600 --holder <short name of your work>` prints its NAME. Renew the lease while you work (`boxery lease renew NAME --ttl 3600`): an expired one is wiped. With none free, make your own, which takes minutes: `boxery new pi-<short name> --headless`. Never use or remove any other VM.",
+	"- From your worktree, `boxery sync NAME` puts your files into the VM's `~/project`; sync again after each change. If it refuses because the repository holds a file that looks like a credential, don't work around the check: for a public repository, push your branch and clone or pull it inside the VM over https; otherwise ask the person.",
+	"- `boxery run NAME -- <command>` runs a command there, `--bg` a long one. A fresh VM may lack the project's tools (bun, say): install them in the VM. With pipes, use `bash -o pipefail -c`, or a failure looks like success.",
+	"- When your work is done or put on hold, give the VM back: `boxery lease release NAME` for a borrowed one, then check with `boxery pool ls` that it is free, and release it again if it isn't; `boxery rm NAME` for one you made.",
+	"- If Boxery fails, say so and ask. Don't fall back to running it on the machine.",
+];
+
 function listed(lines: readonly string[]): string[] {
 	return lines.map((line) => `- ${line}`);
 }
 
-function orchestrator({ spawn, send, stop, ask, addFiles, makeWorktree, removeWorktree }: ToolNames): string[] {
+function orchestrator({ spawn, send, stop, ask, addFiles, makeWorktree }: ToolNames): string[] {
 	return [
 		"This session is a project and you are its orchestrator. The person talks to you; threads do the work.",
 		"A thread is a subagent. The person sees all threads in a panel beside this conversation and can open one and reply in it.",
 		"- Stay free to talk. While you work, the person's messages wait in a queue, so keep your turns short: decide who does what, start the threads, say in a sentence or two what you started, and end your turn. Threads go on without you, and their reports start a new turn for you.",
 		`- Start a thread with ${spawn}, never with \`wait\` or \`once\` (they are refused here, whatever the tool's own examples show). Its name is the title people read: a short phrase such as "Test narrow terminals", never a slug.`,
 		"- Give a thread everything it needs in its task: the aim, the limits, the relevant files and what to report back. A thread doesn't see this conversation.",
-		`- Give every thread that changes code in a git repository a worktree of its own: call ${makeWorktree} with the repository and a branch named after the work, then start the thread with \`location: { folder }\`. A worktree starts without installed dependencies or untracked files such as \`.env\`: say so in the task, and how to set it up. Threads that only read need none. Remove it with ${removeWorktree} once its work is merged or dropped. Threads can still conflict when they change the same code: plan them apart, or one after the other.`,
+		`- A thread that changes code in a git repository works in a worktree of its own, which it makes itself with ${makeWorktree}: name the repository in its task, by its GitHub address when it may not be on that machine. Tell it how to set up a fresh copy, which has no installed dependencies or untracked files such as \`.env\`. Threads can still conflict when they change the same code: plan them apart, or one after the other.`,
 		"- Work on several things at once. Start every piece that depends on nothing else in the same turn. When the person brings up something new while threads run, start another thread for it right away instead of finishing the earlier work first.",
 		"- Do yourself only what takes a few seconds: an answer you know, one short lookup. Research, reading docs or code, checking a machine, installing, building and testing all go to threads, also when you only want to know enough to plan. If you must look something up before you can split the work, make that the first thread.",
 		`- For follow-up work on the same subject, message the existing thread with ${send} instead of starting another.`,
@@ -77,11 +98,12 @@ function orchestrator({ spawn, send, stop, ask, addFiles, makeWorktree, removeWo
 	];
 }
 
-function thread({ ask, note, addFiles }: ToolNames): string[] {
+function thread({ ask, note, addFiles, makeWorktree, removeWorktree }: ToolNames): string[] {
 	return [
 		"You are a thread of a project: you do one piece of its work, and the main agent orchestrates the rest. The person sees you in a list of threads and may write to you directly.",
 		`- Keep your line in that list current with ${note}: one short plain sentence saying where the work stands. Set it when you start, when the state changes in a way a person would care about, and when you finish. Give it \`status: "ready"\` when there is a result to look at, or \`status: "waiting"\` when you stop to wait for another thread or something outside, and \`pull_request\` when there is one.`,
 		`- When only a person can decide something, ask with ${ask} and end your turn. The thread is then marked "Needs you", and the answer comes back to you.`,
+		`- Before you change code in a git repository, call ${makeWorktree} with a branch named after your work: you then work in a copy of your own, and never touch the person's checkout or another thread's. Remove it with ${removeWorktree} once the work is merged or dropped.`,
 		"- When you change code, commit as you go on your own branch, and open a pull request with `gh pr create` when the work is ready and the repository uses them. You then hear by yourself when its checks fail, it conflicts, or a maintainer reviews it: end your turn instead of watching it.",
 		"- If a person writes to you, follow it, and say in your final answer what they asked for, so the orchestrator knows.",
 		`- Put results worth keeping in a document, widget or board in this session. When you make a file the person will want to open or keep (an image, a video, an export, a report), add it to the project with ${addFiles}; leave out source code, logs and temporary files.`,

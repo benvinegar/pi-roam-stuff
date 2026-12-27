@@ -6,6 +6,7 @@ import {
 	agentTool,
 	arr,
 	bool,
+	type Context,
 	contribute,
 	defineFacet,
 	forbidden,
@@ -14,10 +15,12 @@ import {
 	oneOf,
 	opt,
 	str,
+	union,
 	Workspace,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
-import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
+import { FilePath } from "@earendil-works/pi-roam/v1/files";
+import { conversationId, conversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { SubagentToolsKind } from "@earendil-works/pi-roam/v1/subagents";
 import { chord, hook, ToolTask } from "@earendil-works/pi-roam/v1/worker";
 import {
@@ -31,16 +34,18 @@ import {
 	FILES_AT_ONCE,
 	NOTE_MAX,
 	type Pin,
+	type Place,
 	type ProjectFile,
 	type ProjectId,
 	ProjectKind,
 	PullUrl,
 } from "./contract.ts";
 import { samePin } from "./items.ts";
+import { notHere, placeLine } from "./places.ts";
 import { projectsPlugin } from "./plugin.ts";
 import { NO_WAITING, projectPrompt, type ToolNames, waitsForThread } from "./prompt.ts";
 import { pullsIn } from "./pulls-in.ts";
-import { BRANCH_PATTERN, makeWorktree, removeWorktree } from "./worktrees.ts";
+import { BRANCH_PATTERN, makeWorktree, REPO_PATTERN, removeWorktree } from "./worktrees.ts";
 
 const NOTE = agentTool(ProjectKind.name, "note");
 const ADD_FILES = agentTool(ProjectKind.name, "add-files");
@@ -79,6 +84,26 @@ export default defineFacet((host) => {
 			const main = now.conversations.get(now.main)?.location;
 			return main === undefined ? now.location : main;
 		};
+		/** How many threads that aren't resolved work on each machine. */
+		const threadsOn = (machine: string) => {
+			const now = settings.value;
+			if (now?.known !== true) return 0;
+			return [...now.conversations].filter(
+				([key, { name, archived, location }]) =>
+					name !== undefined &&
+					archived !== true &&
+					(location ?? locationOf(conversationId(key)))?.machine === machine,
+			).length;
+		};
+		/** Threads start only on the machines the person ticked. */
+		const onlyPlaces = hook(ToolTask, {
+			beforeTool: async (call, api) => {
+				if (call.name !== NAMES.spawn || orchestrates(api.conversationId) !== true) return undefined;
+				const asked = (call.arguments as { readonly location?: { readonly machine?: string } }).location?.machine;
+				const why = notHere(asked ?? locationOf(api.conversationId)?.machine, placesNow());
+				return why === undefined ? undefined : { block: why };
+			},
+		});
 		// One hook for the plugin's life: it applies only while the session holds a project.
 		const neverWait = hook(ToolTask, {
 			beforeTool: async (call, api) =>
@@ -107,32 +132,44 @@ export default defineFacet((host) => {
 				return undefined;
 			},
 		});
-		thingHarness(self, ProjectKind, (things) => {
+		let placesNow: () => readonly Place[] = () => [];
+		thingHarness(self, ProjectKind, (things, { agent }) => {
 			const project = things.at(-1);
 			held = project?.thing;
 			if (project === undefined) return {};
 			const read = withTicks(project.ref, "read");
+			placesNow = () => read?.places.value ?? [];
 			return {
 				description:
 					"This session's project: the line each thread shows in the person's list, the project's files and shared memory, and worktrees for threads.",
-				hooks: [neverWait, pullsOpened],
+				hooks: [neverWait, onlyPlaces, pullsOpened],
 				tools: [
 					noteTool(project.thing),
 					addFilesTool(project.thing, locationOf),
 					...memoryTools(project.thing),
-					...WORKTREE_TOOLS,
+					...worktreeTools(async (conversation, folder, context) => {
+						const at = locationOf(conversation);
+						if (at === null || orchestrates(conversation) !== false) return;
+						const configure = withTicks(agent, "configure");
+						await configure?.moveLocation(
+							{ conversation: conversationKey(conversation), location: { machine: at.machine, folder } },
+							context,
+						);
+					}),
 				],
 				prompt: [
 					{
 						key: "project",
-						render: ({ conversationId }) => {
-							const main = orchestrates(conversationId);
+						render: ({ conversationId: asking }) => {
+							const main = orchestrates(asking);
 							if (main === undefined) return undefined;
 							return projectPrompt(
 								main ? "orchestrator" : "thread",
 								{
 									instructions: read?.goal.value ?? "",
 									memory: read?.memory.value ?? "",
+									places: placesNow().map((place) => placeLine(place, threadsOn(place.machine))),
+									vm: placesNow().some(({ machine, vms }) => vms && machine === locationOf(asking)?.machine),
 									pins: (read?.pins.value ?? []).map(pinWords),
 									files: unpinned(read?.files.value ?? [], read?.pins.value ?? []).map(({ path }) => path),
 								},
@@ -245,31 +282,39 @@ function memoryTools(project: ProjectId) {
 	];
 }
 
-/** Worktrees on the machine the calling conversation works on. */
-const WORKTREE_TOOLS = [
+/** Worktrees on the machine the calling conversation works on; `move` makes a thread work in another folder there. */
+const worktreeTools = (
+	move: (conversation: Parameters<typeof conversationKey>[0], folder: string, context: Context) => Promise<void>,
+) => [
 	defineTool({
 		name: MAKE_WORKTREE,
 		description:
-			"Makes a git worktree for one thread: a new branch from the remote's default branch, in a folder of its own. " +
-			"`repo` is a folder in the repository, on the machine you work on. Pass the answered `folder` as the thread's " +
-			"`location`. `fresh: false`: the remote couldn't be reached, so it starts from what was last fetched.",
-		parameters: obj({ repo: str({ min: 1 }), branch: str({ min: 1, max: 120, pattern: BRANCH_PATTERN }) }),
+			"Makes a git worktree on the machine you work on: a new branch from the remote's default branch, in a folder of its " +
+			"own. A thread works in that folder from its next tool call on. `repo` is a folder in the repository, or its " +
+			"GitHub address, which is cloned there once. `fresh: false`: the remote couldn't be reached, so it starts from " +
+			"what was last fetched.",
+		parameters: obj({
+			repo: union([str({ pattern: REPO_PATTERN }), FilePath]),
+			branch: str({ min: 1, max: 120, pattern: BRANCH_PATTERN }),
+		}),
 		structuredOutputSchema: obj({ folder: str(), base: str(), fresh: bool() }),
-		execute: async ({ repo, branch }, { env }, context) => {
+		execute: async ({ repo, branch }, { env, conversationId: caller }, context) => {
 			if (env === undefined) throw forbidden("projects: you work on no machine");
-			return answered(await makeWorktree(env, repo, branch, context));
+			const made = await makeWorktree(env, repo, branch, context);
+			await move(caller, made.folder, context);
+			return answered(made);
 		},
 	}),
 	defineTool({
 		name: REMOVE_WORKTREE,
 		description:
 			"Removes a worktree made for a thread, once its work is merged or dropped. Refused while it holds uncommitted " +
-			"changes; its branch stays.",
+			"changes; its branch stays. You then work in the repository's own folder.",
 		parameters: obj({ folder: str({ min: 1 }) }),
 		structuredOutputSchema: obj({}),
-		execute: async ({ folder }, { env }, context) => {
+		execute: async ({ folder }, { env, conversationId: caller }, context) => {
 			if (env === undefined) throw forbidden("projects: you work on no machine");
-			await removeWorktree(env, folder, context);
+			await move(caller, await removeWorktree(env, folder, context), context);
 			return answered({});
 		},
 	}),

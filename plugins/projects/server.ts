@@ -14,6 +14,7 @@ import {
 	Outputs,
 	PINS_KEPT,
 	Pin,
+	Place,
 	ProjectFile,
 	ProjectKind,
 	ProjectSessions,
@@ -57,6 +58,8 @@ const Memory = projectsPlugin.thingValue(ProjectKind, "memory", {
 
 const Reacts = projectsPlugin.thingValue(ProjectKind, "reacts", { version: 1, schema: bool(), empty: true });
 
+const Places = projectsPlugin.thingValue(ProjectKind, "places", { version: 1, schema: arr(Place), empty: [] });
+
 const StoredWatch = projectsPlugin.thingValue(ProjectKind, "watch", { version: 1, schema: Watch, empty: {} });
 
 /** How many opened pull requests a project watches, the newest. */
@@ -72,7 +75,7 @@ export default defineFacet((host) => {
 	serveSelections(host, [ProjectSessions, SessionItems, Projects]);
 	serveWatch(host);
 	thingServer(host, ProjectKind, {
-		values: [Goal, StoredNotes, Files, Pins, StoredOutputs, StoredPulls, Memory, Reacts, StoredWatch],
+		values: [Goal, StoredNotes, Files, Pins, StoredOutputs, StoredPulls, Memory, Reacts, StoredWatch, Places],
 		implement: ({ thing, self }) => {
 			const goal = Goal.at(self, thing);
 			const notes = StoredNotes.at(self, thing);
@@ -82,6 +85,7 @@ export default defineFacet((host) => {
 			const pulls = StoredPulls.at(self, thing);
 			const memory = Memory.at(self, thing);
 			const reacts = Reacts.at(self, thing);
+			const places = Places.at(self, thing);
 			const watch = StoredWatch.at(self, thing);
 			/** Changes one thread's outputs. */
 			const change = (
@@ -100,6 +104,7 @@ export default defineFacet((host) => {
 				pulls: () => pulls.value,
 				memory: () => memory.value,
 				reacts: () => reacts.value,
+				places: () => places.value,
 				goal: () => goal.value,
 				notes: () => notes.value,
 				files: () => files.value,
@@ -178,6 +183,16 @@ export default defineFacet((host) => {
 								message: messages.message("memoryChanged"),
 							});
 						return after;
+					}, ctx);
+					return null;
+				},
+				setPlace: async ({ machine, place }, ctx) => {
+					if (place !== undefined && place.machine !== machine)
+						throw invalid("args", "projects: a place is of the machine it is set for");
+					await places.update((before) => {
+						const at = before.findIndex((one) => one.machine === machine);
+						if (place === undefined) return before.filter((one) => one.machine !== machine);
+						return at === -1 ? [...before, place] : before.with(at, place);
 					}, ctx);
 					return null;
 				},

@@ -28,14 +28,16 @@ import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type DragEvent, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { FILES_AT_ONCE, GOAL_MAX, MEMORY_MAX, type Pin, type ProjectFile } from "./contract.ts";
 import { type Item, listItems, pinKey, type SortBy } from "./items.ts";
+import { pictureUrl } from "./machine-files.tsx";
 import { messages } from "./messages.ts";
 import { NotProject } from "./not-project.tsx";
+import { PlacesView } from "./places-view.tsx";
 import { useProjectFiles } from "./project-files.ts";
 import { useProject } from "./project-hold.ts";
 import styles from "./projects.module.css";
 import { hasThumbnail, Thumbnail } from "./thumbnail.tsx";
 
-const READ = ["goal", "files", "pins", "memory", "reacts"] as const;
+const READ = ["goal", "files", "pins", "memory", "reacts", "places"] as const;
 const NO_FILES: readonly ProjectFile[] = [];
 const NO_PINS: readonly Pin[] = [];
 
@@ -135,17 +137,14 @@ export function ContextView({
 					: () => void action.overlap((ctx) => edit.removeFile({ file: item.file }, ctx))
 			}
 			pinned={pinned.has(item.key)}
-			url={
-				item.kind === "thing" || machine === undefined || item.file.machine !== where?.machine
-					? undefined
-					: async (ctx) => (await machine.plain.download({ path: item.file.path }, ctx)).url
-			}
+			url={item.kind === "thing" ? undefined : (ctx) => pictureUrl(source.byMachine, item.file, ctx)}
 		/>
 	);
 
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: dropping a file has its own control, Upload files… in the + menu.
 		<div className={styles.context} onDragOver={allow} onDrop={(event) => drop(event, false)}>
+			{source.holders}
 			{project.kind === "none" ? <NotProject session={session} /> : null}
 			{project.kind === "failed" ? <ErrorLine text={project.error} /> : null}
 			{held === undefined ? null : (
@@ -167,6 +166,18 @@ export function ContextView({
 						save={edit === undefined ? undefined : (memory, was, ctx) => edit.setMemory({ memory, was }, ctx)}
 						title={t("memory")}
 						value={held.data.memory}
+					/>
+					<PlacesView
+						onChange={
+							edit === undefined
+								? undefined
+								: (machine, place) =>
+										void action.overlap((ctx) =>
+											edit.setPlace({ machine, ...(place === undefined ? {} : { place }) }, ctx),
+										)
+						}
+						places={held.data.places}
+						session={session}
 					/>
 					<CheckRow
 						checked={held.data.reacts}
