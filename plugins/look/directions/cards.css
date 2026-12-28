@@ -69,7 +69,7 @@ html [data-top-bar="desktop"]:has(+ main :is([data-home-app], [data-coding-app])
 }
 
 html [data-coding-app] [data-coding-rail-foot],
-html [data-coding-app] main [data-coding-title-row] {
+html:root [data-coding-app] main [data-coding-title-row] {
 	border-color: transparent;
 }
 

@@ -57,6 +57,17 @@ for (const colorScheme of ["light", "dark"] as const)
 		assert.match(String(await root("--semantic-font-family-ui")), /^-apple-system,/);
 		assert.match(String(await root("--semantic-font-family-code")), /^ui-monospace,/);
 		assert.notEqual(await root("--cards-space-1"), "", "the Cards look is not on the page");
+		for (const screen of ["settings", "inbox"]) {
+			await page.open(`/w/${pi}/-/~${screen}?app=pi.coding.app`);
+			await browser.wait("document.querySelector('[data-coding-app] main [data-coding-title-row] + *') !== null");
+			assert.match(
+				await browser.evaluate(
+					"getComputedStyle(document.querySelector('[data-coding-app] main [data-coding-title-row]')).borderBlockEndColor",
+				),
+				/^rgba\(0, 0, 0, 0\)$/,
+				`${screen}: a line over the card`,
+			);
+		}
 		assert.deepEqual(browser.errors, []);
 		assert.deepEqual(server.errors, []);
 	});

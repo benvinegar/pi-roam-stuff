@@ -1,6 +1,6 @@
 {
 	"name": "@benvinegar/pi-roam-look",
-	"version": "0.2.1",
+	"version": "0.2.2",
 	"description": "Shows Pi's panes as rounded sheets on a tinted background, with pill tabs and soft shadows.",
 	"keywords": [
 		"pi-roam-plugin"

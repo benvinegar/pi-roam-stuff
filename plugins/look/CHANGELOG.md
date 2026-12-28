@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.2]
+
+- Settings and Inbox no longer have a line above their card that ran past its round corners.
+
 ## [0.2.1]
 
 - A page with panes of its own, such as a dashboard, is no longer a card round their cards.
