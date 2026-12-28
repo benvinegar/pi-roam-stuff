@@ -51,7 +51,7 @@ import {
 	Steps,
 } from "./contract.ts";
 import { projectsPlugin } from "./plugin.ts";
-import { machineNamed, notHere, placeLine } from "./src/agents/places.ts";
+import { locationWords, machineNamed, notHere, notOwn, placeLine } from "./src/agents/places.ts";
 import { NO_WAITING, projectPrompt, type ToolNames, waitsForThread } from "./src/agents/prompt.ts";
 import { BRANCH_PATTERN, makeWorktree, REPO_PATTERN, removeWorktree } from "./src/agents/worktrees.ts";
 import { pullsIn } from "./src/pull-requests/pulls-in.ts";
@@ -107,15 +107,22 @@ export default defineFacet((host) => {
 					(location ?? locationOf(conversationId(key)))?.machine === machine,
 			).length;
 		};
-		/** Threads start only on the machines the person ticked. */
+		/** Threads start only on the machines ticked: the person's, or, before they changed any, the project's own. */
 		const onlyPlaces = hook(ToolTask, {
 			beforeTool: async (call, api, context) => {
 				if (call.name !== NAMES.spawn || orchestrates(api.conversationId) !== true) return undefined;
 				const asked = (call.arguments as { readonly location?: { readonly machine?: string } }).location?.machine;
 				const places = placesNow();
+				if (places.length === 0) {
+					// Nobody changed the ticks yet: the project's own machine alone has one. Without a location the thread
+					// works where the project does.
+					if (asked === undefined) return undefined;
+					const why = notOwn(asked, locationOf(api.conversationId)?.machine, await machinesNow(context));
+					return why === undefined ? undefined : { block: why };
+				}
 				let machine = asked ?? locationOf(api.conversationId)?.machine;
 				// Anything but a ticked machine's id may be a name, which only the session's own list of machines settles.
-				if (asked !== undefined && places.length > 0 && !places.some((place) => place.machine === asked))
+				if (asked !== undefined && !places.some((place) => place.machine === asked))
 					machine = machineNamed(asked, await machinesNow(context));
 				const why = notHere(machine, places);
 				return why === undefined ? undefined : { block: why };
@@ -191,13 +198,15 @@ export default defineFacet((host) => {
 						render: ({ conversationId: asking }) => {
 							const main = orchestrates(asking);
 							if (main === undefined) return undefined;
+							const own = locationOf(asking);
 							return projectPrompt(
 								main ? "orchestrator" : "thread",
 								{
 									instructions: read?.goal.value ?? "",
 									memory: read?.memory.value ?? "",
 									places: placesNow().map((place) => placeLine(place, threadsOn(place.machine))),
-									vm: placesNow().some(({ machine, vms }) => vms && machine === locationOf(asking)?.machine),
+									own: own === null ? undefined : locationWords(own),
+									vm: placesNow().some(({ machine, vms }) => vms && machine === own?.machine),
 									pins: (read?.pins.value ?? []).map(pinWords),
 									files: unpinned(read?.files.value ?? [], read?.pins.value ?? []).map(({ path }) => path),
 								},

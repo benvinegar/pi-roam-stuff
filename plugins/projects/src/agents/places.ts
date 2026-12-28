@@ -3,10 +3,15 @@
 
 import type { Place } from "../../contract.ts";
 
+/** A place as a spawn's `location` gives it. */
+export function locationWords({ machine, folder }: { readonly machine: string; readonly folder: string }): string {
+	return `location: { machine: "${machine}", folder: "${folder}" }`;
+}
+
 /** A machine as the orchestrator's prompt lists it: where threads start on it, and how many open ones it has. */
-export function placeLine({ name, machine, folder }: Place, threads: number): string {
+export function placeLine(place: Place, threads: number): string {
 	const busy = threads === 0 ? "no open threads" : threads === 1 ? "1 open thread" : `${threads} open threads`;
-	return `${name}: \`location: { machine: "${machine}", folder: "${folder}" }\` (${busy})`;
+	return `${place.name}: \`${locationWords(place)}\` (${busy})`;
 }
 
 /**
@@ -22,12 +27,27 @@ export function machineNamed(
 	return named.length === 1 ? named[0]!.machine : undefined;
 }
 
-/**
- * Why a thread may not start on `machine` (none: it works nowhere), or nothing: with no machine ticked, threads run
- * where the project does.
- */
+/** Why a thread may not start on `machine` (none: it works nowhere) while the person ticked `places`, or nothing. */
 export function notHere(machine: string | undefined, places: readonly Place[]): string | undefined {
-	if (places.length === 0 || places.some((place) => place.machine === machine)) return undefined;
+	if (places.some((place) => place.machine === machine)) return undefined;
 	const lines = places.map((place) => placeLine(place, 0).replace(/ \(.*\)$/, "")).join("; ");
 	return `projects: the person chose where this project's threads run. Start it with one of these: ${lines}. If the work can only be done elsewhere, ask the person to tick that machine in the project's Machines tab (beside Context).`;
+}
+
+const TICK = "the project's Machines tab (beside Context)";
+
+/**
+ * Why a thread may not start on `asked`, as the call names it, in a project whose Machines nobody changed yet: its own
+ * machine alone counts as ticked there. `own` is that machine, none where the project works nowhere; `machines` are the
+ * session's, which no longer has an `own` that was removed from Pi.
+ */
+export function notOwn(
+	asked: string,
+	own: string | undefined,
+	machines: readonly { readonly machine: string; readonly name: string }[],
+): string | undefined {
+	if (own === undefined || !machines.some(({ machine }) => machine === own))
+		return `projects: this project's own machine isn't in Pi, and no other is ticked for its threads. Ask the person to tick one in ${TICK}.`;
+	if (machineNamed(asked, machines) === own) return undefined;
+	return `projects: this project's threads run only on its own machine until the person ticks others. Leave \`location\` out, or give \`machine: "${own}"\`. If the work can only be done elsewhere, ask the person to tick that machine in ${TICK}.`;
 }

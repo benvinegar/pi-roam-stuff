@@ -9,6 +9,9 @@
 - A line above the composer names the threads that work now, on a chip of its own that the conversation scrolls under.
 - Threads can give their steps and tick them off, with the note they write already.
 - A thread starts on a ticked machine given by its name too, not only by its id.
+- **Changed:** the ticks in Machines count from the start. A new project's threads run only on its own machine, the one
+  shown ticked, until you tick others. Before, they could start on any machine until you changed a tick. Projects with
+  ticks you set stay as they are, and threads that run elsewhere already go on.
 - **Add to Projects**, in the ⋯ of a project you removed from the list, puts it back with everything in it.
 - Pi's **New** lists call it Project with threads, apart from Pi's own Project, and make one only in a session.
 - An artifact is no longer New once a custom view showed it.

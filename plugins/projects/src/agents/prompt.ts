@@ -31,8 +31,10 @@ export function waitsForThread(name: string, args: Readonly<Record<string, unkno
 export type ProjectContext = {
 	readonly instructions: string;
 	readonly memory: string;
-	/** The machines threads may run on, a line each; none: where the project does. */
+	/** The machines the person ticked for threads, a line each; none: only the project's own. */
 	readonly places: readonly string[];
+	/** Where the project works, as a spawn's `location`; none: nowhere. */
+	readonly own: string | undefined;
 	/** Whether this conversation's builds and tests go to a Boxery VM. */
 	readonly vm: boolean;
 	readonly pins: readonly string[];
@@ -45,7 +47,7 @@ const FILES_LISTED = 40;
 /** The section of a project's prompt for its orchestrator or one of its threads. */
 export function projectPrompt(role: "orchestrator" | "thread", context: ProjectContext, names: ToolNames): string {
 	const lines = role === "orchestrator" ? orchestrator(names) : thread(names);
-	const { instructions, memory, places, vm, pins, files } = context;
+	const { instructions, memory, places, own, vm, pins, files } = context;
 	if (instructions.trim() !== "")
 		lines.push("", "The project's instructions, as a person wrote them:", instructions.trim());
 	lines.push(
@@ -58,6 +60,11 @@ export function projectPrompt(role: "orchestrator" | "thread", context: ProjectC
 			"",
 			"The person chose where threads run, so that no one machine carries all the work. Start every thread with one of these locations, the one with the fewest open threads first unless the work needs a certain machine. Files are not shared between machines: say where things are.",
 			...listed(places),
+		);
+	if (role === "orchestrator" && places.length === 0)
+		lines.push(
+			"",
+			`${own === undefined ? "This project works on no machine, so neither do its threads" : `Threads run only on this project's own machine: leave \`location\` out, or give this one, in any folder there: \`${own}\``}. Starting one on another machine is refused until the person ticks that machine in the project's Machines tab (beside Context), so don't try others: ask the person when work needs one.`,
 		);
 	if (role === "thread" && vm) lines.push("", ...VM);
 	if (pins.length > 0)

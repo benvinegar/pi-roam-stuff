@@ -54,6 +54,7 @@ it("tells the orchestrator its role and goal, and takes a note", async () => {
 	const section = h.sections().get("project") ?? "";
 	assert.match(section, /you are its orchestrator/);
 	assert.match(section, /Make five films/);
+	assert.match(section, /until the person ticks that machine in the project's Machines tab/);
 
 	// The test worker has no subagents plugin, so the note is the main conversation's own.
 	h.respond([
