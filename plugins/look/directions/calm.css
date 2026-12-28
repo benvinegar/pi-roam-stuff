@@ -1,0 +1,83 @@
+/* Calm: Pi as it is, quieter. Lines nearly gone, tone does the separating, greys slightly warm. Values are light-dark(light, dark).
+ * `html:root:root` outranks Pi's own light and dark blocks. The `data-*` markers are Pi's own, but undocumented. */
+html:root:root {
+	--calm-back: light-dark(oklch(96.1% 0.005 80), oklch(19% 0.0025 60));
+
+	/* Pi's grey scale at its own lightness, slightly warm. */
+	--primitive-color-graphite-10: oklch(99.14% 0.003 75);
+	--primitive-color-graphite-20: oklch(98.28% 0.003 75);
+	--primitive-color-graphite-25: oklch(97.85% 0.003 75);
+	--primitive-color-graphite-60: oklch(94.85% 0.003 75);
+	--primitive-color-graphite-80: oklch(93.13% 0.003 75);
+	--primitive-color-graphite-100: oklch(91.41% 0.003 75);
+	--primitive-color-graphite-140: oklch(87.97% 0.006 75);
+	--primitive-color-graphite-180: oklch(84.53% 0.006 75);
+	--primitive-color-graphite-200: oklch(82.81% 0.006 75);
+	--primitive-color-graphite-300: oklch(74.2% 0.006 75);
+	--primitive-color-graphite-400: oklch(65.56% 0.006 75);
+	--primitive-color-graphite-420: oklch(63.83% 0.006 75);
+	--primitive-color-graphite-460: oklch(60.36% 0.006 75);
+	--primitive-color-graphite-500: oklch(56.88% 0.006 75);
+	--primitive-color-graphite-520: oklch(55.14% 0.006 75);
+	--primitive-color-graphite-540: oklch(53.4% 0.006 75);
+	--primitive-color-graphite-560: oklch(51.65% 0.006 75);
+	--primitive-color-graphite-580: oklch(49.9% 0.006 75);
+	--primitive-color-graphite-600: oklch(48.15% 0.006 75);
+	--primitive-color-graphite-640: oklch(44.62% 0.006 75);
+	--primitive-color-graphite-680: oklch(41.07% 0.006 75);
+	--primitive-color-graphite-700: oklch(39.29% 0.006 75);
+	--primitive-color-graphite-740: oklch(35.68% 0.003 60);
+	--primitive-color-graphite-770: oklch(32.94% 0.003 60);
+	--primitive-color-graphite-800: oklch(30.15% 0.003 60);
+	--primitive-color-graphite-820: oklch(28.26% 0.003 60);
+	--primitive-color-graphite-860: oklch(24.34% 0.003 60);
+	--primitive-color-graphite-880: oklch(22.27% 0.003 60);
+	--primitive-color-graphite-900: oklch(20.1% 0.003 60);
+
+	--semantic-color-background-canvas: light-dark(oklch(99.3% 0.002 80), oklch(23% 0.003 60));
+	--semantic-color-background-surface: var(--calm-back);
+	--semantic-color-background-fill-secondary: light-dark(oklch(96% 0.005 80), oklch(28% 0.004 60));
+	--semantic-color-background-fill-secondary-hover: light-dark(oklch(94.2% 0.006 80), oklch(31% 0.004 60));
+	--semantic-color-background-fill-secondary-active: light-dark(oklch(92.2% 0.007 80), oklch(34% 0.004 60));
+	--semantic-color-background-fill-ghost-neutral-hover: light-dark(oklch(30% 0.02 70 / 0.06), oklch(95% 0.01 80 / 0.06));
+	--semantic-color-background-fill-ghost-neutral-active: light-dark(oklch(30% 0.02 70 / 0.1), oklch(95% 0.01 80 / 0.11));
+
+	--semantic-color-text-primary: light-dark(oklch(22% 0.006 70), oklch(94.5% 0.004 80));
+	/* Darker than Pi's in light, so the smallest text on the darker tone keeps 4.5:1. */
+	--semantic-color-text-secondary: light-dark(oklch(45% 0.008 70), oklch(75.5% 0.006 75));
+
+	--semantic-dimension-radius-small: 0.375rem;
+	--semantic-dimension-radius-medium: 0.625rem;
+	--semantic-dimension-radius-large: 1rem;
+
+	--semantic-shadow-popup:
+		0 0 0 1px light-dark(oklch(30% 0.02 70 / 0.06), oklch(95% 0.01 80 / 0.08)), 0 12px 36px -6px
+		light-dark(oklch(30% 0.03 70 / 0.2), rgb(0 0 0 / 0.6));
+}
+
+/* Whoever asks for more contrast keeps Pi's lines. */
+@media not (prefers-contrast: more) {
+	html:root:root {
+		--semantic-color-border-secondary: light-dark(oklch(30% 0.02 70 / 0.055), oklch(95% 0.01 80 / 0.06));
+		/* The edge of the message box and other fields: clearer than Pi's. */
+		--semantic-color-border-edge: light-dark(oklch(30% 0.02 70 / 0.22), oklch(95% 0.01 80 / 0.22));
+	}
+
+	/* The sidebar's tone replaces its line. */
+	html [data-coding-app] [data-coding-sidebar],
+	html [data-coding-app] [data-coding-rail-foot] {
+		border-color: transparent;
+	}
+
+	html [data-coding-splitter]:not(:hover, :focus-visible) {
+		background: transparent;
+	}
+}
+
+html [data-coding-sidebar] {
+	--semantic-color-background-canvas: var(--calm-back);
+}
+
+html [data-composer-field] {
+	--composer-radius: 0.75rem;
+}

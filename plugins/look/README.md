@@ -1,0 +1,24 @@
+# Cards look
+
+Shows Pi's panes as rounded sheets on a tinted background, with pill tabs and soft shadows, in light and dark.
+With several panes open, the one with the keyboard has a blue tab.
+
+The look is `directions/cards.css`; its spacing is set by the variables at the top (`--cards-space-1` to `-4` and
+what uses them). After an edit, press **Apply** on Pi's Plugins page.
+To get Pi's own look back, turn off **Cards look** on the Plugins page. It sets no fonts.
+
+`directions/calm.css` and `directions/ink.css` are two other looks, not loaded. To use one, import it in `web.tsx`
+in place of `cards.css`.
+
+## After an update of Pi
+
+Colours and corners are Pi's design tokens. The rules on `data-*` markers rely on names Pi doesn't document
+(tried on Pi Roam 1.12.0): look at the sidebar, the tabs, the panes and the settings page first.
+
+## Develop
+
+```sh
+npm install --ignore-scripts
+npm run format
+npm run check
+```
