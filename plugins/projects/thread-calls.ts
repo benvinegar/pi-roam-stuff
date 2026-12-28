@@ -1,7 +1,7 @@
 // Which thread a call of the subagent tools was about, from what the transcript keeps of the call. No page code.
 
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
-import type { ItemCall } from "@earendil-works/pi-roam/v1/web/transcript";
+import type { ItemCall, NestedCall } from "@earendil-works/pi-roam/v1/web/transcript";
 
 /** The main agent's name in the subagent tools: a message to it is no work for a thread. */
 const MAIN = "main";
@@ -35,3 +35,27 @@ export function threadStarted({
 	// The subagent tools' own field, stored with the call.
 	return typeof kept === "string" ? (kept as ConversationKey) : undefined;
 }
+
+/** A thread as a call named it. */
+export type NamedThread = { readonly name: string; readonly conversation: ConversationKey | undefined };
+
+/**
+ * The threads a script gave work to, each once, in the order it first did: those its done calls started (`spawn`) or
+ * wrote to (`send`, which keeps only the name).
+ */
+export function threadsOf(
+	calls: readonly Pick<NestedCall, "name" | "args" | "status" | "subject" | "details">[] | undefined,
+	{ spawn, send }: { readonly spawn: string; readonly send: string },
+): readonly NamedThread[] {
+	const threads = new Map<string, NamedThread>();
+	for (const call of calls ?? []) {
+		if (call.status !== "done" || (call.name !== spawn && call.name !== send)) continue;
+		const name = threadNamed(call, call.name === spawn ? "name" : "to");
+		// Names are unique among open threads, so a script that starts one and writes to it means the same.
+		if (name !== undefined && !threads.has(name)) threads.set(name, { name, conversation: threadStarted(call) });
+	}
+	return [...threads.values()];
+}
+
+/** Whether a script made `call`, also while it runs: only a script's call has a place in one. */
+export const isScripts = (call: ItemCall): boolean => call.subject !== undefined || "depth" in call;

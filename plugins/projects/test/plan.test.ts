@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import { planned, saysLine, standing } from "../plan.ts";
-import { threadNamed, threadStarted } from "../thread-calls.ts";
+import { isScripts, threadNamed, threadStarted, threadsOf } from "../thread-calls.ts";
 
 it("starts new steps with none done, and never counts past the last", () => {
 	assert.equal(planned(undefined, undefined, 1), undefined, "nothing to be done with");
@@ -36,4 +36,38 @@ it("finds the thread of a call, also in one kept cut", () => {
 	assert.equal(threadStarted({ ...call, subject: { conversation: "24" } }), "24");
 	assert.equal(threadStarted({ ...call, details: { conversation: "24" } }), "24");
 	assert.equal(threadStarted({ ...call, subject: null }), undefined);
+});
+
+it("lists the threads a script gave work to, each once and in order", () => {
+	const tools = { spawn: "spawn", send: "send" };
+	const call = (name: string, value: Record<string, string>, more = {}) => ({
+		name,
+		args: { kind: "object" as const, value },
+		status: "done" as const,
+		subject: null,
+		...more,
+	});
+	assert.deepEqual(threadsOf(undefined, tools), [], "a script that runs, or called nothing");
+	assert.deepEqual(
+		threadsOf(
+			[
+				call("read", { path: "a" }),
+				call("spawn", { name: "Docs", task: "Write" }, { subject: { conversation: "24" } }),
+				call("send", { to: "Site", message: "Go on" }),
+				call("send", { to: "Docs", message: "And the index" }),
+				call("spawn", { name: "Tests", task: "Run" }, { status: "error" }),
+				call("send", { to: "main", message: "Done" }),
+			],
+			tools,
+		),
+		[
+			{ name: "Docs", conversation: "24" },
+			{ name: "Site", conversation: undefined },
+		],
+	);
+	const own = { ...call("send", { to: "Docs" }), session: "s" as SessionId };
+	assert.equal(isScripts(own), true, "over: its list says what it acted on, or that it kept nothing");
+	const { subject: _, ...direct } = own;
+	assert.equal(isScripts(direct), false);
+	assert.equal(isScripts({ ...direct, depth: 1 } as typeof direct), true, "running");
 });

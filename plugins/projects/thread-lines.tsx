@@ -3,6 +3,9 @@
 // a message under its sender's name. Every session that is no project keeps those: Pi's own part is found first, then
 // wrapped.
 //
+// Threads a script starts or writes to together are one line: Pi draws each call of a script by itself, so the script's
+// own card draws the line, from its list of calls, and the calls' rows are folded away. The line comes as the script ends.
+//
 // `ToolCards` has no way to say that a card replaces another: the first by plugin name wins, and Pi notes the second in
 // the browser's console, once a page.
 
@@ -35,9 +38,9 @@ import type { ComponentEntry } from "@earendil-works/pi-roam/v1/web/kit";
 import { useSessionAgent } from "@earendil-works/pi-roam/v1/web/sessions";
 import { SubagentsBar } from "@earendil-works/pi-roam/v1/web/subagents";
 import {
-	type ItemCall,
 	SenderLine,
 	type SenderLineProps,
+	type ToolCall,
 	type ToolCard,
 	type ToolCardEntry,
 	ToolCards,
@@ -47,13 +50,15 @@ import { Projects } from "./contract.ts";
 import { isKnownProject, setKnownProjects, useKnownProjects } from "./known-projects.ts";
 import { messages } from "./messages.ts";
 import { projectsPlugin } from "./plugin.ts";
-import { threadNamed, threadStarted } from "./thread-calls.ts";
+import { isScripts, type NamedThread, threadNamed, threadStarted, threadsOf } from "./thread-calls.ts";
 import styles from "./thread-lines.module.css";
-import { ThreadLink } from "./thread-link.tsx";
+import { ThreadLink, ThreadsLink } from "./thread-link.tsx";
 import { WorkingThreads } from "./working-threads.tsx";
 
 const SPAWN = agentTool(SubagentToolsKind.name, "spawn");
 const SEND = agentTool(SubagentToolsKind.name, "send");
+/** Code mode's tool: Pi exports its name to workers only. */
+const SCRIPT = "codemode";
 
 /** Puts the lines into every project's conversation of the page. */
 export function threadLines(host: FacetHost<PiRoamPrincipal>, self: FacetSelf): void {
@@ -106,21 +111,25 @@ function useTheirs<T extends object>(item: TableItem<T> | undefined): T | undefi
 	return theirs;
 }
 
-/** Gives Pi's cards of the two calls that hand work to a thread, drawn as lines in projects. */
+/** Gives Pi's cards of the two calls that hand work to a thread, and of a script making them, drawn as lines in projects. */
 function useWrappedCards(give: (cards: readonly ToolCardEntry[]) => void): void {
 	const table = useRegistry(ToolCards);
 	const spawn = useTheirs(table?.get(SPAWN));
 	const send = useTheirs(table?.get(SEND));
+	const script = useTheirs(table?.get(SCRIPT));
 	const projects = useKnownProjects();
 	// biome-ignore lint/correctness/useExhaustiveDependencies: another set of projects asks the transcripts to place each call's line anew, which they do for new cards.
 	useEffect(() => {
+		// The calls leave their lines to the script's card: only once there is one to draw them.
+		if (script === undefined) return;
 		give(
 			given([
+				{ tool: SCRIPT, card: scriptCard(script.card) },
 				...(spawn === undefined ? [] : [{ tool: SPAWN, card: startCard(spawn.card) }]),
 				...(send === undefined ? [] : [{ tool: SEND, card: messageCard(send.card) }]),
 			]),
 		);
-	}, [spawn, send, projects, give]);
+	}, [spawn, send, script, projects, give]);
 }
 
 /** Gives Pi's sender line and its line of subagents above the composer, in projects this plugin's. */
@@ -155,46 +164,102 @@ function useWrappedParts(give: (parts: readonly ComponentEntry[]) => void): void
 	}, [sender, bar, give]);
 }
 
-/** A start's card: in a project the line of the thread it started. */
+/** A script's card: in a project also a line in its place, of the threads it gave work to. */
+function scriptCard(card: ToolCard): ToolCard {
+	const Theirs = card.result;
+	const threads = (call: ToolCall) => (isKnownProject(call.session) ? threadsOf(call.calls, TOOLS) : []);
+	const hasTheirs = (call: ToolCall) => Theirs !== undefined && (card.hasResult?.(call) ?? true);
+	return {
+		...card,
+		hasResult: (call) => threads(call).length > 0 || hasTheirs(call),
+		result: function Handed({ call, inline }) {
+			const handed = threads(call);
+			return (
+				<>
+					{handed.length === 0 ? null : <CallLine session={call.session} threads={handed} />}
+					{Theirs !== undefined && hasTheirs(call) ? <Theirs call={call} inline={inline} /> : null}
+				</>
+			);
+		},
+	};
+}
+
+const TOOLS = { spawn: SPAWN, send: SEND };
+
+/** A start's card: in a project the line of the thread it started, or nothing where a script did (its card has it). */
 function startCard(card: ToolCard): ToolCard {
 	const Item = card.item;
 	return {
 		...card,
 		item: function Started({ call }) {
-			const { t } = useMessages(messages);
 			const name = threadNamed(call, "name");
 			if (!useKnownProjects().has(call.session) || name === undefined)
 				return Item === undefined ? null : <Item call={call} />;
-			return <CallLine call={call} label={t("startedThread", name)} name={name} />;
+			// Its row goes with it (the style sheet's).
+			if (isScripts(call)) return <span className={styles.folded} hidden />;
+			return <CallLine session={call.session} threads={[{ name, conversation: threadStarted(call) }]} />;
 		},
 	};
 }
 
-/** A message's card: in a project also a line in its place, of the thread it went to. */
+/** A message's card: in a project also a line in its place, of the thread it went to; a script's is in its card's. */
 function messageCard(card: ToolCard): ToolCard {
 	return {
 		...card,
 		hasResult: (call) =>
-			call.status === "done" && isKnownProject(call.session) && threadNamed(call, "to") !== undefined,
+			call.status === "done" &&
+			!isScripts(call) &&
+			isKnownProject(call.session) &&
+			threadNamed(call, "to") !== undefined,
 		result: function Messaged({ call }) {
-			const { t } = useMessages(messages);
 			const name = threadNamed(call, "to");
-			return name === undefined ? null : <CallLine call={call} label={t("messagedThread", name)} name={name} />;
+			return name === undefined ? null : (
+				<CallLine session={call.session} threads={[{ name, conversation: undefined }]} />
+			);
 		},
 	};
 }
 
 const THREADS = ["subagents", "archivedSubagents"] as const;
 
-/** The line of a call: its thread by what the call kept, else the one that has its name, an open one first. */
-function CallLine({ call, name, label }: { readonly call: ItemCall; readonly name: string; readonly label: string }) {
-	const agent = useSessionAgent(call.session, THREADS);
+/**
+ * The names a line of several threads says after their number: both of two, which then leaves nothing out; of more only
+ * the first, enough to know the group again.
+ */
+const namesSaid = (names: readonly string[]) => (names.length === 2 ? names.join(", ") : `${names[0]}, …`);
+
+/**
+ * The line of the threads that calls gave work to: one by its name, more as their number and the first names. Each is the
+ * thread its call kept, else the one that has its name, an open one first.
+ */
+function CallLine({ session, threads }: { readonly session: SessionId; readonly threads: readonly NamedThread[] }) {
+	const { t } = useMessages(messages);
+	const agent = useSessionAgent(session, THREADS);
 	const { subagents, archivedSubagents } =
 		agent.kind === "ready" ? agent.held.data : { subagents: undefined, archivedSubagents: undefined };
-	const conversation =
-		threadStarted(call) ??
-		[...(subagents?.rows ?? []), ...(archivedSubagents?.rows ?? [])].find((row) => row.name === name)?.conversation;
-	return <Line conversation={conversation} label={label} name={name} session={call.session} />;
+	const rows = [...(subagents?.rows ?? []), ...(archivedSubagents?.rows ?? [])];
+	const known = threads.map(({ name, conversation }) => ({
+		name,
+		conversation: conversation ?? rows.find((row) => row.name === name)?.conversation,
+	}));
+	const [first] = known;
+	if (first === undefined) return null;
+	if (known.length === 1) return <Line {...first} label={t("handedThread", first.name)} session={session} />;
+	const names = known.map(({ name }) => name);
+	return (
+		<span className={styles.line} data-projects-lines={known.length}>
+			<ThreadsLink
+				className={styles.link}
+				label={t("handedThreads", known.length, names.join(", "))}
+				session={session}
+				threads={known}
+			>
+				<ChatBubbleIcon />
+				<span className={styles.count}>{t("threadCount", known.length)}</span>
+				<span className={styles.name}>· {namesSaid(names)}</span>
+			</ThreadsLink>
+		</span>
+	);
 }
 
 /**
@@ -231,7 +296,7 @@ function Sent({ sender, BuiltIn }: SenderLineProps & { readonly BuiltIn: Compone
 	);
 }
 
-/** A thread's line in the conversation, joined to what follows it. */
+/** A thread's line in the conversation. */
 function Line({
 	session,
 	conversation,
