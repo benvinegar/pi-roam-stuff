@@ -20,6 +20,7 @@
   agents used the last and so missed its instructions, memory and ticks. Nothing is deleted.
 - A project made with Pi's **New here** in a session is under Projects at once.
 - The only ticked machine says why it can't be unticked: threads need at least one.
+- On a phone, the dot of a project that needs you no longer touches its name.
 
 ## [0.7.0]
 

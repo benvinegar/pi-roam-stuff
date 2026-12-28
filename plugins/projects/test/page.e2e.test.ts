@@ -322,6 +322,17 @@ it("runs a project from its first message to a resolved thread", async () => {
 		),
 		true,
 	);
+	// In the phone's drawer, whose rows have less padding at their start, the dot stands clear of the name.
+	await browser.click("[data-coding-rail-open]");
+	await browser.settled("[data-coding-drawer] [data-projects-row]");
+	await browser.evaluate("new Promise((done) => setTimeout(done, 600))");
+	await shot("6g-drawer-phone");
+	const gap = await browser.evaluate(
+		"(() => { const row = document.querySelector('[data-coding-drawer] [data-projects-row]'); const dot = row.querySelector('[aria-label=\"Needs you\"]').getBoundingClientRect(); return row.querySelector('[data-coding-row-name]').getBoundingClientRect().left - dot.right; })()",
+	);
+	assert.ok(Number(gap) >= 4, `the dot is ${gap}px from the name`);
+	await browser.escape();
+	await browser.wait("document.querySelector('[data-coding-drawer]') === null");
 	// Ask Pi there leaves the panel for the conversation, whose composer takes the request once it shows.
 	await browser.click("[data-projects-add-tab]");
 	await browser.click("[data-projects-add-view]");

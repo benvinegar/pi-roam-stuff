@@ -18,12 +18,17 @@
 	gap: 0;
 }
 
-/* The dot stands in the row's own start padding, so a project's name lines up with every other row's. */
+/* The dot stands in the row's own start padding, so a project's name lines up with every other row's. The phone's
+ * drawer has too little of it for the dot: there a project's name starts as far in as on a desktop. */
 .project {
+	--projects-row-start: max(var(--rail-row-start, var(--semantic-dimension-space-padding-small)), 0.875rem);
+
 	position: relative;
 }
 
 .projectRow {
+	--rail-row-start: var(--projects-row-start);
+
 	min-inline-size: 0;
 }
 
@@ -33,7 +38,7 @@
 	inset-inline-start: 0;
 	z-index: 1;
 	display: grid;
-	inline-size: var(--rail-row-start, var(--semantic-dimension-space-padding-small));
+	inline-size: var(--projects-row-start);
 	place-items: center start;
 	padding-inline-start: 0.1875rem;
 	pointer-events: none;
