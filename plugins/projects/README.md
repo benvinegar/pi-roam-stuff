@@ -18,7 +18,8 @@ orchestrator, which splits the work into threads. The threads are the session's 
 - **Threads in the conversation.** Where the orchestrator starts a thread or gives one more work, and where a thread's
   report leads to a reply, a small line names the thread. Press it to open the thread. Point at it, or reach it with the
   keyboard, for a card with the thread's steps, what it waits for and its state; on a touch screen a tap shows the card,
-  with a button to open the thread. While threads work, a line above the composer names them.
+  with a button to open the thread. Threads that got their work together are one line, "6 threads": its card lists them
+  all with how each stands now, each a press away. While threads work, a line above the composer names them.
 - **Ways to begin**, in a new project's empty chat. Each puts a first message in the composer for you to change.
 - **Context**, the panel's second tab:
   - **Instructions** for the orchestrator and all threads, and the **Memory** they share: decisions, requirements,
@@ -72,8 +73,14 @@ the list, its steps, and how many of those are done (`{ done: 2 }` alone ticks o
 - This is separate from Pi's own projects, which are folders that sessions start in.
 - A thread's card shows only what the thread said: its steps once it gave some, else its line. A report's own words are in
   the thread; the conversation shows the thread's line and the orchestrator's reply.
-- The threads' lines take the place of Pi's own cards of the subagent tools, in projects only. Pi has no way to be told
-  that this is meant, so it logs two "contributed twice" lines in the browser's console per page.
+- One line stands for the threads that one script starts or writes to, and comes as that script ends. Two scripts are two
+  lines, as are calls outside a script: Pi draws each by itself, with no way for a plugin to join them. Two threads
+  share a line with both their names on it, so they lose nothing by it; of more it says the first.
+- The curve before a line means that the reply under it came from that thread's report. A line for work handed out has
+  none.
+- The threads' lines take the place of Pi's own cards of the subagent tools and of scripts, in projects only. Pi has no way
+  to be told that this is meant, so it logs three "contributed twice" lines in the browser's console per page. A start's
+  own row is hidden with a style rule on Pi's marker of a row; if that changes, an empty gap shows for each start.
 - The sidebar has no way for a plugin to leave a row out of its tree, so a listed project's second row is hidden with a
   style rule on Pi Roam's own markers. If a later version changes them, projects show twice until this is updated.
 

@@ -4,6 +4,8 @@
 
 - The conversation shows where work goes to a thread and which thread a reply comes from: a line with the thread's name,
   which opens it. Pointing at it shows the thread's steps and state.
+- Threads started or given more work together are one line, whose card lists them all with their state. Only the line of a
+  thread's report has a curve, down to the reply it led to.
 - A line above the composer names the threads that work now.
 - Threads can give their steps and tick them off, with the note they write already.
 

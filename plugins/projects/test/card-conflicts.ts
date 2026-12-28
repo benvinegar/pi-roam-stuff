@@ -1,10 +1,10 @@
 // Pi logs an error in the browser's console where two plugins give one tool a card, also where that is meant, as with
-// the two subagent tools (`thread-lines.tsx`). The tests take those two lines for what they are, and no other.
+// the two subagent tools and code mode's (`thread-lines.tsx`). The tests take those three lines for what they are, and no other.
 import type { OpenedPage } from "@earendil-works/pi-roam/v1/testing";
 
-const TOOLS = ["pi__subagents__tools__spawn", "pi__subagents__tools__send"];
+const TOOLS = ["pi__subagents__tools__spawn", "pi__subagents__tools__send", "codemode"];
 
-/** Leaves the two known lines out of `browser`'s errors; before the page opens. */
+/** Leaves the known lines out of `browser`'s errors; before the page opens. */
 export async function knownConflicts(browser: OpenedPage["browser"]): Promise<void> {
 	await browser.call("Page.addScriptToEvaluateOnNewDocument", {
 		source: `(() => {

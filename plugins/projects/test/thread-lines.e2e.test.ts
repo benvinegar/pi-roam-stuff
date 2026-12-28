@@ -1,5 +1,5 @@
 // The threads' lines in a project's conversation, in the real app with real workers and scripted models: the
-// orchestrator starts four threads, each of which comes to stand differently (done and given more work, waiting for a
+// orchestrator starts four threads one by one, each of which comes to stand differently (done and given more work, waiting for a
 // person, failed, at work without steps), and the person follows them from the conversation.
 // `PROJECTS_SHOTS=<folder>` keeps a screenshot of each step; `PROJECTS_WITH=<folder>,…` adds plugins (another look).
 import assert from "node:assert/strict";
@@ -99,10 +99,14 @@ ${body}`,
 
 const go = (...signs: string[]) => Promise.all(signs.map((sign) => writeFile(join(base, sign), "")));
 
-const scripts = () => ({
+/** Starts threads, each by its script's key and its name, in one script. */
+const start = (threads: readonly (readonly [key: string, name: string])[]) =>
+	code(`for (const [key, name] of ${JSON.stringify(threads)})
+	await tools.pi__subagents__tools__spawn({ name, task: key + ": " + "Everything it needs to know. ".repeat(40) });`);
+
+const scripts = (): Record<string, readonly string[]> => ({
 	main: [
-		code(`for (const [key, name] of Object.entries(${JSON.stringify(NAMES)}))
-	await tools.pi__subagents__tools__spawn({ name, task: key + ": " + "Everything it needs to know. ".repeat(40) });`),
+		...Object.entries(NAMES).map((thread) => start([thread])),
 		"I started four threads: the clips, the export, narrow terminals and the release notes. I’ll tell you when there is something to look at.",
 		"The check of narrow terminals stopped: the model is out of credit. The other three go on.",
 		"The export needs a decision from you: should resolved comments be sent too?",
@@ -190,11 +194,11 @@ const answered = (count: number) =>
 	page.browser.wait(`document.querySelectorAll('[data-transcript-answer="final"]').length >= ${count}`);
 
 /** Pi's own workspace, with the scripted models in it. */
-const withModels = () =>
+const withModels = (script = scripts()) =>
 	page.server.host.root(
 		async (ctx) => {
 			const place = await ctx.get(Workspace, { workspace: PI_WORKSPACE });
-			const input = { script: [JSON.stringify(scripts())] };
+			const input = { script: [JSON.stringify(script)] };
 			await place.makeThing!({ kind: `${MODELS}.faux` as KindName, name: "Faux", input }, ctx);
 			return place.info.value.workspace;
 		},
@@ -202,21 +206,28 @@ const withModels = () =>
 		{ principal: page.as },
 	);
 
-it("shows in the conversation what went to threads and how each stands", async () => {
-	const { server, browser } = page;
-	const pi = await withModels();
+/** Makes a project and asks its orchestrator for `ask`. */
+const begin = async (pi: string, name: string, ask: string) => {
+	const { browser } = page;
 	await page.open(`/w/${pi}?app=pi.coding.app`);
 	await browser.settled("[data-projects-new]");
 	await browser.click("[data-projects-new]");
 	await browser.settled('input[aria-label="Project name"]');
-	await browser.type('input[aria-label="Project name"]', "Hunk launch");
+	await browser.type('input[aria-label="Project name"]', name);
 	await browser.click('[data-sheet-frame] button[type="submit"]');
 	await browser.settled("[data-projects-panel]");
-	await browser.type(
-		'[data-coding-session] [contenteditable="true"]',
+	await browser.type('[data-coding-session] [contenteditable="true"]', ask);
+	await browser.enter();
+};
+
+it("shows in the conversation what went to threads and how each stands", async () => {
+	const { server, browser } = page;
+	const pi = await withModels();
+	await begin(
+		pi,
+		"Hunk launch",
 		"Make clips for the launch, export the review comments, check narrow terminals and write the release notes.",
 	);
-	await browser.enter();
 
 	// Four starts, a line each, over the reply; what works is named above the composer, not counted by Pi's chip.
 	await answered(1);
@@ -343,9 +354,135 @@ it("shows in the conversation what went to threads and how each stands", async (
 	assert.deepEqual(server.errors, []);
 });
 
+it("shows threads that got work together as one line, whose card lists them", async () => {
+	const { server, browser } = page;
+	const names = Array.from({ length: 12 }, (_, at) => `Part ${at + 1} of the guide`);
+	const LINE = "[data-projects-threads-link='12']";
+	const LIST = "document.querySelector('[data-projects-threads-card]')";
+	const rows = () =>
+		browser.evaluate<readonly string[]>(`[...${LIST}.querySelectorAll('li')].map((e) => e.textContent)`);
+	const pi = await withModels({
+		main: [
+			start(names.map((name, at) => [at === 0 ? "first" : "rest", name])),
+			"All twelve parts are under way.",
+			code(`await tools.pi__subagents__tools__send({ to: ${JSON.stringify(names[0])}, message: "Shorter." });
+await tools.pi__subagents__tools__send({ to: ${JSON.stringify(names[1])}, message: "Longer." });
+await tools.pi__subagents__tools__stop({ name: ${JSON.stringify(names[2])}, archive: true });`),
+			"Two parts go on.",
+		],
+		first: [
+			code(`await note({ line: "Reading the old guide" }); await until("first");`),
+			"Done.",
+			code(`await until("end");`),
+			"Done.",
+		],
+		rest: [code(`await until("end");`), "Done."],
+	});
+	await begin(pi, "Guide", "Write the guide, all twelve parts at once.");
+	await answered(1);
+	await browser.settled(LINE);
+	assert.match(await browser.text(LINE), /12 threads.*Part 1 of the guide, …$/);
+	assert.deepEqual(await lines(), [], "no line for each");
+	assert.equal(
+		await browser.evaluate(
+			"[...document.querySelectorAll('[data-transcript-shown]')].every((e) => e.getClientRects().length === 0)",
+		),
+		true,
+		"nor room for one",
+	);
+	await shot("13-group");
+
+	// Pointing at it lists them as they were started, a dozen in a card that scrolls.
+	await point(LINE);
+	await browser.wait(`${LIST}?.textContent.includes('Reading the old guide')`);
+	await pause(900);
+	const listed = await rows();
+	assert.equal(listed.length, 12);
+	assert.match(listed[0]!, /^Part 1 of the guideWorkingReading the old guide$/);
+	assert.match(listed[11]!, /^Part 12 of the guideWorking$/);
+	assert.equal(await browser.evaluate(`${LIST}.scrollHeight > ${LIST}.clientHeight`), true);
+	await shot("14-group-card");
+	await point();
+	await browser.wait(`${LIST} === null`);
+
+	// The keyboard: the line shows the card, a press goes into it, Escape comes back.
+	const key = async (name: string) => {
+		const text = name === "Enter" ? { text: "\r" } : {};
+		const code = { Enter: 13, Tab: 9, Escape: 27 }[name];
+		const press = { key: name, code: name, windowsVirtualKeyCode: code };
+		await browser.call("Input.dispatchKeyEvent", { type: "keyDown", ...press, ...text });
+		await browser.call("Input.dispatchKeyEvent", { type: "keyUp", ...press });
+	};
+	const focused = (selector: string) => `document.activeElement.matches(${JSON.stringify(selector)})`;
+	const onRow = (at: number) =>
+		`document.activeElement === ${LIST}?.querySelectorAll('[data-projects-threads-item]')[${at}]`;
+	await browser.evaluate(`document.querySelector(${JSON.stringify(LINE)}).focus({ focusVisible: true })`);
+	await browser.wait(`${LIST}?.querySelector('li') !== null && ${LIST} !== null`);
+	assert.equal(await browser.evaluate(focused(LINE)), true, "the focus stays");
+	await key("Enter");
+	await browser.wait(onRow(0));
+	await key("Tab");
+	await browser.wait(onRow(1));
+	await key("Escape");
+	await browser.wait(`${LIST} === null && ${focused(LINE)}`);
+
+	// More work for two, together, and one resolved: each line's card says how its threads stand now.
+	await go("first");
+	await browser.settled("[data-projects-threads-link='2']");
+	assert.match(
+		await browser.text("[data-projects-threads-link='2']"),
+		/2 threads.*Part 1 of the guide, Part 2 of the guide$/,
+	);
+	await answered(2);
+	await pause(700);
+	await browser.evaluate(`document.querySelector(${JSON.stringify(LINE)}).scrollIntoView({ block: 'center' })`);
+	await pause(300);
+	await point(LINE);
+	await browser.wait(`${LIST}?.querySelectorAll('li')[2]?.textContent === 'Part 3 of the guideResolved'`);
+	await point();
+	await browser.wait(`${LIST} === null`);
+
+	// The same after a reload. A click keeps the card, and a press on a thread opens it.
+	await browser.reload();
+	await browser.settled(LINE);
+	assert.deepEqual(await lines(), [names[0]], "the report's");
+	await browser.click(LINE);
+	await browser.wait(`${LIST}?.querySelectorAll('li').length === 12`);
+	await point();
+	await pause(600);
+	await browser.click(`${"[data-projects-threads-card]"} li:nth-child(2) button`);
+	await browser.settled("[data-projects-thread-view] [contenteditable='true']");
+	assert.match(await browser.text("[data-projects-thread-view] h2"), /Part 2 of the guide/);
+	await browser.wait(`${LIST} === null`);
+
+	// A phone: a tap shows the card, within the screen; another closes it.
+	await browser.size(PHONE);
+	await browser.evaluate(
+		"[...document.querySelectorAll('[role=\"tab\"]')].find((e) => e.textContent.includes('Chat')).click()",
+	);
+	await browser.settled(LINE);
+	await browser.click(LINE);
+	await browser.wait(`${LIST}?.querySelectorAll('li').length === 12`);
+	await shot("15-group-phone");
+	assert.equal(
+		await browser.evaluate(
+			`(() => { const card = ${LIST}.getBoundingClientRect(); return card.left >= 0 && card.right <= innerWidth && card.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth; })()`,
+		),
+		true,
+	);
+	await browser.click(LINE);
+	await browser.wait(`${LIST} === null`);
+	await go("end");
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
+});
+
 it("leaves a session that is no project as Pi draws it", async () => {
 	const { server, browser } = page;
-	const pi = await withModels();
+	const pi = await withModels({
+		...scripts(),
+		main: [start(Object.entries(NAMES)), "Four subagents are on it.", "One is done."],
+	});
 	await page.open(`/w/${pi}?app=pi.coding.app`);
 	await browser.settled('[contenteditable="true"]');
 	await browser.type('[contenteditable="true"]', "Start four subagents.");

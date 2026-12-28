@@ -6,12 +6,13 @@ import type { SessionId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { CheckIcon, ErrorLine, NotAvailable, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { SessionMark, TimeAgo, useFailureWords, useSessionAgent } from "@earendil-works/pi-roam/v1/web/sessions";
+import type { ReactNode } from "react";
 import { StandMark } from "./marks.tsx";
 import { messages } from "./messages.ts";
 import { saysLine, standing } from "./plan.ts";
 import { useProject } from "./project-hold.ts";
 import styles from "./thread-lines.module.css";
-import { type Group, type Thread, threadIn } from "./threads.ts";
+import { type Group, type Thread, type ThreadSource, threadIn } from "./threads.ts";
 import { useWaiting } from "./waiting.ts";
 
 const AGENT_READ = ["subagents", "archivedSubagents"] as const;
@@ -20,6 +21,26 @@ const NOTHING = { notes: {}, plans: {}, outputs: {}, pulls: {} };
 const NO_THREADS = { subagents: { rows: [] }, archivedSubagents: { rows: [] } };
 const NO_QUESTIONS: ReadonlyMap<string, string> = new Map();
 
+/** What cards are drawn from: the session's threads, or what stands in for them until it is there. */
+export function useThreadSource(
+	session: SessionId,
+): { readonly source: ThreadSource } | { readonly instead: ReactNode } {
+	const agent = useSessionAgent(session, AGENT_READ);
+	const project = useProject(session, READ);
+	const { waiting, known } = useWaiting();
+	// Each taken as soon as it is there: Pi reports what a part reads and never uses, also one gone while it loads.
+	const { subagents, archivedSubagents } = agent.kind === "ready" ? agent.held.data : NO_THREADS;
+	const { notes, plans, outputs, pulls } = project.kind === "ready" ? project.held.data : NOTHING;
+	if (agent.kind === "failed") return { instead: <ErrorLine text={agent.error} /> };
+	if (agent.kind === "unavailable") return { instead: <NotAvailable /> };
+	if (agent.kind === "loading" || project.kind === "loading" || !known)
+		return { instead: <span className={styles.wait} /> };
+	const questions = waiting.get(session) ?? NO_QUESTIONS;
+	return {
+		source: { open: subagents.rows, archived: archivedSubagents.rows, notes, plans, outputs, pulls, questions },
+	};
+}
+
 export function ThreadCard({
 	session,
 	conversation,
@@ -27,24 +48,22 @@ export function ThreadCard({
 	readonly session: SessionId;
 	readonly conversation: ConversationKey;
 }) {
-	const agent = useSessionAgent(session, AGENT_READ);
-	const project = useProject(session, READ);
-	const { waiting, known } = useWaiting();
-	// Each taken as soon as it is there: Pi reports what a part reads and never uses, also one gone while it loads.
-	const { subagents, archivedSubagents } = agent.kind === "ready" ? agent.held.data : NO_THREADS;
-	const { notes, plans, outputs, pulls } = project.kind === "ready" ? project.held.data : NOTHING;
-	if (agent.kind === "failed") return <ErrorLine text={agent.error} />;
-	if (agent.kind === "unavailable") return <NotAvailable />;
-	if (agent.kind === "loading" || project.kind === "loading" || !known) return <span className={styles.wait} />;
-	const questions = waiting.get(session) ?? NO_QUESTIONS;
-	const thread = threadIn(
-		{ open: subagents.rows, archived: archivedSubagents.rows, notes, plans, outputs, pulls, questions },
-		conversation,
-	);
+	const read = useThreadSource(session);
+	if ("instead" in read) return read.instead;
+	const thread = threadIn(read.source, conversation);
 	return thread === undefined ? <NotAvailable /> : <Standing thread={thread} />;
 }
 
-const STANDS = {
+/** How a thread stands, as a mark. */
+export function GroupMark({ group }: { readonly group: Group }) {
+	return group === "working" || group === "failed" ? (
+		<SessionMark status={group} />
+	) : (
+		<StandMark stand={group === "idle" ? "resolved" : group} />
+	);
+}
+
+export const STANDS = {
 	needs: "standNeeds",
 	ready: "standReady",
 	waiting: "standWaiting",
@@ -79,11 +98,7 @@ function Standing({ thread: { name, group, plan, line, reason, at } }: { readonl
 			)}
 			{words !== undefined && saysLine(plan, group) ? <span className={styles.says}>{words}</span> : null}
 			<span className={styles.foot} data-projects-stand={group}>
-				{group === "working" || group === "failed" ? (
-					<SessionMark status={group} />
-				) : (
-					<StandMark stand={group === "idle" ? "resolved" : group} />
-				)}
+				<GroupMark group={group} />
 				<span>
 					{t(STANDS[group])}
 					{plan === undefined ? null : ` · ${t("stepsDone", plan.done, plan.steps.length)}`}
