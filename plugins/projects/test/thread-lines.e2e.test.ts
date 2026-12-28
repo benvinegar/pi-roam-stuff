@@ -229,6 +229,13 @@ it("shows in the conversation what went to threads and how each stands", async (
 	);
 	await browser.wait("document.querySelector('[data-projects-working=\"4\"]')?.checkVisibility()");
 	assert.match(await browser.text("[data-projects-working-more]"), /2 more/);
+	assert.doesNotMatch(
+		await browser.evaluate(
+			"getComputedStyle(document.querySelector('[data-projects-working-chip]')).backgroundColor",
+		),
+		/transparent|rgba|\//,
+		"the conversation scrolls under it unseen",
+	);
 	assert.equal(await browser.evaluate("document.querySelector('[data-subagents-summary]')"), null);
 	await shot("1-started");
 

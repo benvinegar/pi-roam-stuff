@@ -1,6 +1,7 @@
 // Which threads work now, above the project's composer in the place of Pi's count of subagents: each by its name while
 // there is room, the others as a number that opens the list. At rest Pi's own line is there again.
 
+import { Chip } from "@earendil-works/elanor-react";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import type { SubagentRow } from "@earendil-works/pi-roam/v1/sessions";
 import { useMessages } from "@earendil-works/pi-roam/v1/web";
@@ -52,30 +53,35 @@ function InProject({ session, BuiltIn }: Props) {
 	return (
 		// The session's frame keeps room for what carries Pi's own mark here.
 		<div className={styles.working} data-projects-working={working.length} data-subagents-bar="" ref={measure}>
-			<WorkingMark working />
-			<span>{t("working")}</span>
-			{named.map(({ conversation, name }) => (
-				<ThreadLink
-					className={styles.workingName}
-					conversation={conversation}
-					key={conversation}
-					label={t("openThreadNamed", name)}
-					session={session}
-				>
-					<span className={styles.name}>{name}</span>
-				</ThreadLink>
-			))}
-			{more === 0 ? null : (
-				<button
-					aria-label={t("alsoWorkingLabel", more)}
-					className={styles.workingMore}
-					data-projects-working-more=""
-					onClick={() => side?.open(ThreadsPane, undefined)}
-					type="button"
-				>
-					{t("alsoWorking", more)}
-				</button>
-			)}
+			{/* The conversation scrolls on under the line: a filled chip, as Pi's own there, keeps its words apart. */}
+			<Chip.Root className={styles.workingChip} data-projects-working-chip="" variant="soft">
+				<Chip.Icon>
+					<WorkingMark working />
+				</Chip.Icon>
+				<span>{t("working")}</span>
+				{named.map(({ conversation, name }) => (
+					<ThreadLink
+						className={styles.workingName}
+						conversation={conversation}
+						key={conversation}
+						label={t("openThreadNamed", name)}
+						session={session}
+					>
+						<span className={styles.name}>{name}</span>
+					</ThreadLink>
+				))}
+				{more === 0 ? null : (
+					<button
+						aria-label={t("alsoWorkingLabel", more)}
+						className={styles.workingMore}
+						data-projects-working-more=""
+						onClick={() => side?.open(ThreadsPane, undefined)}
+						type="button"
+					>
+						{t("alsoWorking", more)}
+					</button>
+				)}
+			</Chip.Root>
 		</div>
 	);
 }

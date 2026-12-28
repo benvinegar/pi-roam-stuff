@@ -199,13 +199,17 @@ button:is(.link, .workingName, .workingMore):focus-visible {
 	}
 }
 
+/* As wide as there is room, which decides how many names show; it starts where the composer's field does. */
 .working {
 	display: flex;
-	inline-size: 100%;
-	align-items: center;
-	gap: var(--semantic-dimension-space-gap-small);
 	min-inline-size: 0;
-	min-block-size: var(--semantic-dimension-size-medium);
+	margin-inline: calc(-1 * var(--transcript-composer-hang-inset, 0px));
+}
+
+.working .workingChip {
+	gap: var(--semantic-dimension-space-gap-small);
+	max-inline-size: 100%;
+	border-radius: var(--semantic-dimension-radius-small);
 	color: var(--semantic-color-text-primary);
 	font: var(--semantic-typography-ui-secondary);
 }
