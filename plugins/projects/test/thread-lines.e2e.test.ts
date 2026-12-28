@@ -3,21 +3,14 @@
 // person, failed, at work without steps), and the person follows them from the conversation.
 // `PROJECTS_SHOTS=<folder>` keeps a screenshot of each step; `PROJECTS_WITH=<folder>,…` adds plugins (another look).
 import assert from "node:assert/strict";
-import { cp, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { BACKGROUND_CONTEXT as context, type KindName, PI_WORKSPACE, Workspace } from "@earendil-works/pi-roam/v1";
-import {
-	callAnswer,
-	DESKTOP,
-	type OpenedPage,
-	openPage,
-	owner,
-	PHONE,
-	TEST_MODEL_PROVIDER,
-} from "@earendil-works/pi-roam/v1/testing";
+import { callAnswer, DESKTOP, type OpenedPage, openPage, owner, PHONE } from "@earendil-works/pi-roam/v1/testing";
 import { knownConflicts } from "./card-conflicts.ts";
+import { MODELS, modelsByTask } from "./models-by-task.ts";
 import { pluginCopy } from "./plugin-copy.ts";
 
 let base: string;
@@ -51,36 +44,6 @@ afterEach(async () => {
 		await rm(base, { recursive: true, force: true });
 	}
 });
-
-const MODELS = "benv.test-models";
-
-/**
- * Pi Roam's scripted models with a script for each conversation, by the first word of its first message when that ends
- * with a colon, else `main`; an answer `fail` is an error of the model's.
- */
-async function modelsByTask(dir: string): Promise<string> {
-	await cp(TEST_MODEL_PROVIDER, dir, { recursive: true });
-	const change = async (name: string, from: string, to: string) => {
-		const code = await readFile(join(dir, name), "utf8");
-		assert.ok(code.includes(from), `${name} of the scripted models is another now`);
-		await writeFile(
-			join(dir, name),
-			code.replace(from, () => to),
-		);
-	};
-	await change("plugin.json", '"pi.test-model-provider"', `"${MODELS}", "version": "0.0.1"`);
-	await change("contract.ts", 'plugin("pi.test-model-provider")', `plugin("${MODELS}")`);
-	await change(
-		"worker.ts",
-		"faux.setResponses([",
-		`const asked = JSON.stringify(context.messages.find(({ role }) => role === "user")?.content ?? "");
-			const scripts = JSON.parse(script[0]!) as Record<string, string[]>;
-			script.splice(0, script.length, ...(scripts[Object.keys(scripts).find((key) => asked.includes(key + ":")) ?? "main"] ?? []));
-			if (script[Math.min(answered, script.length - 1)] === "fail") throw new Error("Out of credit");
-			faux.setResponses([`,
-	);
-	return dir;
-}
 
 const NAMES = {
 	clips: "Create the announcement clips",
@@ -186,6 +149,11 @@ const card = async (name: string, says: string, picture?: string): Promise<strin
 	await page.browser.wait(`${CARD} === null`);
 	return words;
 };
+/** Waits until `card` is beside what `selector` finds: while it fills it lies over it, and what is in it still moves. */
+const inPlace = (card: string, selector: string) =>
+	page.browser.wait(
+		`(() => { const [a, b] = [${card}, document.querySelector(${JSON.stringify(selector)})].map((e) => e?.getBoundingClientRect()); return a !== undefined && b !== undefined && (a.bottom <= b.top || a.top >= b.bottom); })()`,
+	);
 const lines = () =>
 	page.browser.evaluate<readonly string[]>(
 		"[...document.querySelectorAll('[data-projects-line]')].map((e) => e.dataset.projectsLine)",
@@ -340,6 +308,8 @@ it("shows in the conversation what went to threads and how each stands", async (
 	await shot("9-phone");
 	await browser.click("[data-test]");
 	await browser.wait(`${CARD}?.querySelector('[data-projects-open-thread]')?.checkVisibility()`);
+	await browser.wait(`${CARD}.textContent.includes('0 of 2 done')`);
+	await inPlace(CARD, "[data-test]");
 	await shot("10-phone-card");
 	assert.equal(
 		await browser.evaluate(
@@ -470,6 +440,7 @@ await tools.pi__subagents__tools__stop({ name: ${JSON.stringify(names[2])}, arch
 	await browser.settled(LINE);
 	await browser.click(LINE);
 	await browser.wait(`${LIST}?.querySelectorAll('li').length === 12`);
+	await inPlace(LIST, LINE);
 	await shot("15-group-phone");
 	assert.equal(
 		await browser.evaluate(
