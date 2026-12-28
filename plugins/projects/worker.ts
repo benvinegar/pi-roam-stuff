@@ -29,6 +29,7 @@ import {
 import { type MachineRow, Machines } from "@earendil-works/pi-roam/v1/environments";
 import { FilePath } from "@earendil-works/pi-roam/v1/files";
 import { conversationId, conversationKey } from "@earendil-works/pi-roam/v1/harness";
+import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { SubagentToolsKind } from "@earendil-works/pi-roam/v1/subagents";
 import { chord, hook, ToolTask } from "@earendil-works/pi-roam/v1/worker";
 import {
@@ -51,7 +52,15 @@ import {
 	Steps,
 } from "./contract.ts";
 import { projectsPlugin } from "./plugin.ts";
-import { locationWords, machineNamed, notHere, notOwn, placeLine } from "./src/agents/places.ts";
+import {
+	followsMain,
+	locationWords,
+	machineNamed,
+	notHere,
+	notOwn,
+	placeLine,
+	threadNow,
+} from "./src/agents/places.ts";
 import { NO_WAITING, projectPrompt, type ToolNames, waitsForThread } from "./src/agents/prompt.ts";
 import { BRANCH_PATTERN, makeWorktree, REPO_PATTERN, removeWorktree } from "./src/agents/worktrees.ts";
 import { pullsIn } from "./src/pull-requests/pulls-in.ts";
@@ -65,6 +74,13 @@ const REMEMBER = agentTool(ProjectKind.name, "remember");
 const EDIT_MEMORY = agentTool(ProjectKind.name, "edit-memory");
 const MAKE_WORKTREE = agentTool(ProjectKind.name, "make-worktree");
 const REMOVE_WORKTREE = agentTool(ProjectKind.name, "remove-worktree");
+
+/** Pi's own tools that move a thread: the orchestrator's for any, and the one a conversation moves itself with. */
+const UPDATE = agentTool(SubagentToolsKind.name, "update");
+const CONFIGURE = agentTool(SessionWorkspace.name, "configure");
+
+/** A location as Pi's tools take it: `null` back to where the main agent works, no machine the one it is on. */
+type AskedLocation = { readonly machine?: string } | null | undefined;
 
 const NAMES: ToolNames = {
 	spawn: agentTool(SubagentToolsKind.name, "spawn"),
@@ -108,24 +124,63 @@ export default defineFacet((host) => {
 					(location ?? locationOf(conversationId(key)))?.machine === machine,
 			).length;
 		};
-		/** Threads start only on the machines ticked: the person's, or, before they changed any, the project's own. */
+		/** Where the project itself works: its orchestrator's machine. */
+		const ownMachine = () => {
+			const now = settings.value;
+			return now?.known === true ? locationOf(conversationId(now.main))?.machine : undefined;
+		};
+		/**
+		 * Why no thread may work on machine `asked`, an id or a name; without one, where the project does. Only machines
+		 * ticked: the person's, or, before they changed any, the project's own.
+		 */
+		const whyNot = async (asked: string | undefined, context: Context): Promise<string | undefined> => {
+			const places = placesNow();
+			if (places.length === 0)
+				return asked === undefined ? undefined : notOwn(asked, ownMachine(), await machinesNow(context));
+			// Anything but a ticked machine's id may be a name, which only the session's own list of machines settles.
+			const known = asked === undefined || places.some((place) => place.machine === asked);
+			const machine = known ? (asked ?? ownMachine()) : machineNamed(asked, await machinesNow(context));
+			return notHere(machine, places);
+		};
+		/**
+		 * Why conversation `moved` may not move to `to`, as Pi's tools take a location. On its machine it moves freely, also
+		 * where that isn't ticked any more: a thread goes on where it runs.
+		 */
+		const whyNotMove = async (
+			moved: ReturnType<typeof conversationId>,
+			to: AskedLocation,
+			context: Context,
+		): Promise<string | undefined> => {
+			if (to === undefined || (to !== null && to.machine === undefined)) return undefined;
+			const from = locationOf(moved)?.machine;
+			const target = to === null ? ownMachine() : machineNamed(to.machine!, await machinesNow(context));
+			if (target !== undefined && target === from) return undefined;
+			return whyNot(to?.machine, context);
+		};
+		/** Threads start on, and agents move them to, only the machines ticked. */
 		const onlyPlaces = hook(ToolTask, {
 			beforeTool: async (call, api, context) => {
-				if (call.name !== NAMES.spawn || orchestrates(api.conversationId) !== true) return undefined;
-				const asked = (call.arguments as { readonly location?: { readonly machine?: string } }).location?.machine;
-				const places = placesNow();
-				if (places.length === 0) {
-					// Nobody changed the ticks yet: the project's own machine alone has one. Without a location the thread
-					// works where the project does.
-					if (asked === undefined) return undefined;
-					const why = notOwn(asked, locationOf(api.conversationId)?.machine, await machinesNow(context));
-					return why === undefined ? undefined : { block: why };
+				const now = settings.value;
+				if (now?.known !== true) return undefined;
+				const main = orchestrates(api.conversationId) === true;
+				const { location, name, session } = call.arguments as {
+					readonly location?: AskedLocation;
+					readonly name?: string;
+					readonly session?: string;
+				};
+				let why: string | undefined;
+				if (call.name === NAMES.spawn && main) why = await whyNot(location?.machine, context);
+				else if (call.name === UPDATE && main) {
+					const thread = threadNow(now.conversations, name);
+					if (thread !== undefined) why = await whyNotMove(conversationId(thread), location, context);
+				} else if (call.name === CONFIGURE && (session === undefined || session === sessionNow())) {
+					// A thread moves itself. The orchestrator is no thread, but those without a place of their own follow it.
+					if (!main) why = await whyNotMove(api.conversationId, location, context);
+					else if (location !== null && [...now.conversations.values()].some(followsMain)) {
+						why = await whyNotMove(api.conversationId, location, context);
+						if (why !== undefined) why += " Threads without a place of their own would move along with you.";
+					}
 				}
-				let machine = asked ?? locationOf(api.conversationId)?.machine;
-				// Anything but a ticked machine's id may be a name, which only the session's own list of machines settles.
-				if (asked !== undefined && !places.some((place) => place.machine === asked))
-					machine = machineNamed(asked, await machinesNow(context));
-				const why = notHere(machine, places);
 				return why === undefined ? undefined : { block: why };
 			},
 		});
@@ -158,6 +213,7 @@ export default defineFacet((host) => {
 			},
 		});
 		let placesNow: () => readonly Place[] = () => [];
+		let sessionNow: () => WorkspaceId | undefined = () => undefined;
 		let machinesNow: (context: Context) => Promise<readonly Static<typeof MachineRow>[]> = async () => [];
 		thingHarness(self, ProjectKind, (things, { agent, here }) => {
 			// The panel's, too: one living above the session, or a second one here, is not this session's.
@@ -166,6 +222,7 @@ export default defineFacet((host) => {
 			if (project === undefined) return {};
 			const read = withTicks(project.ref, "read");
 			placesNow = () => read?.places.value ?? [];
+			sessionNow = () => here.info.value.workspace;
 			machinesNow = (context) =>
 				chord(async (ctx) => {
 					// A list: followed for one look, then let go.

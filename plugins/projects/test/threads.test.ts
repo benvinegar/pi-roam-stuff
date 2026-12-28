@@ -5,7 +5,7 @@ import type { EpochMs } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import type { SubagentRow } from "@earendil-works/pi-roam/v1/sessions";
 import type { Place } from "../contract.ts";
-import { machineNamed, notHere, notOwn, placeLine } from "../src/agents/places.ts";
+import { followsMain, machineNamed, notHere, notOwn, placeLine, threadNow } from "../src/agents/places.ts";
 import { projectPrompt, waitsForThread } from "../src/agents/prompt.ts";
 import { pullNow } from "../src/pull-requests/pulls.ts";
 import { pullsIn } from "../src/pull-requests/pulls-in.ts";
@@ -237,4 +237,23 @@ it("takes the first project made, in whatever order they are listed", () => {
 	assert.equal(firstProject([first, second]), first);
 	assert.equal(firstProject([second, first]), first);
 	assert.equal(firstProject([]), undefined);
+});
+
+it("knows which conversation a thread's name means, and which threads follow the main one", () => {
+	const at = { machine: "w", folder: "/work" };
+	const conversations = new Map([
+		["1", {}],
+		["2", { name: "Clips", archived: true as const }],
+		["3", { name: "Clips", location: at }],
+		["4", { name: "Notes", archived: true as const }],
+		["5", { name: "Export" }],
+	]);
+	assert.equal(threadNow(conversations, "Clips"), "3");
+	assert.equal(threadNow(conversations, "Notes"), "4");
+	assert.equal(threadNow(conversations, "Nothing"), undefined);
+	assert.equal(threadNow(conversations, undefined), undefined);
+	assert.deepEqual(
+		[...conversations].filter(([, choices]) => followsMain(choices)).map(([key]) => key),
+		["5"],
+	);
 });

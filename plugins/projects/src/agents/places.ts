@@ -27,17 +27,30 @@ export function machineNamed(
 	return named.length === 1 ? named[0]!.machine : undefined;
 }
 
-/** Why a thread may not start on `machine` (none: it works nowhere) while the person ticked `places`, or nothing. */
+/** Why a thread may not work on `machine` (none: it works nowhere) while the person ticked `places`, or nothing. */
 export function notHere(machine: string | undefined, places: readonly Place[]): string | undefined {
 	if (places.some((place) => place.machine === machine)) return undefined;
 	const lines = places.map((place) => placeLine(place, 0).replace(/ \(.*\)$/, "")).join("; ");
 	return `projects: the person chose where this project's threads run. Start it with one of these: ${lines}. If the work can only be done elsewhere, ask the person to tick that machine in the project's Machines tab (beside Context).`;
 }
 
+/** What of a conversation's own choices says whether and where it is a thread, as the session's settings keep them. */
+type Choices = { readonly name?: string; readonly archived?: true; readonly location?: object | null };
+
+/** The conversation Pi means by a thread's `name`: of several, the one that isn't archived. */
+export function threadNow<K>(conversations: ReadonlyMap<K, Choices>, name: string | undefined): K | undefined {
+	const named = [...conversations].filter(([, choices]) => name !== undefined && choices.name === name);
+	return (named.find(([, { archived }]) => archived !== true) ?? named[0])?.[0];
+}
+
+/** Whether a conversation is an open thread without a place of its own: it works where the main one does. */
+export const followsMain = ({ name, archived, location }: Choices): boolean =>
+	name !== undefined && archived !== true && location === undefined;
+
 const TICK = "the project's Machines tab (beside Context)";
 
 /**
- * Why a thread may not start on `asked`, as the call names it, in a project whose Machines nobody changed yet: its own
+ * Why a thread may not work on `asked`, as the call names it, in a project whose Machines nobody changed yet: its own
  * machine alone counts as ticked there. `own` is that machine, none where the project works nowhere; `machines` are the
  * session's, which no longer has an `own` that was removed from Pi.
  */

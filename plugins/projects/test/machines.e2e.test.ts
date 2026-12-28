@@ -107,6 +107,10 @@ const tried = async (machine) => {
 	await tools.pi__subagents__tools__stop({ name, archive: true });
 	return "started";
 };
+const outcome = (call) => call.then(() => "done", (error) => (String(error).includes("Machines tab") ? "refused" : String(error)));
+const change = (name, args) => outcome(tools.pi__subagents__tools__update({ name, ...args }));
+const goTo = (location) => outcome(tools.pi__sessions__session__configure({ location }));
+const at = (machine) => ({ machine, folder: ${JSON.stringify(base)} });
 ${body}`,
 	});
 
@@ -240,5 +244,92 @@ it("lets a thread go on where it runs, whatever is ticked now", SSH, async () =>
 		[workshop, workshop],
 		"still on the workshop",
 	);
+	assert.deepEqual(page.browser.errors, []);
+});
+
+it("lets no agent move a thread to a machine that isn't ticked", async () => {
+	const { pi, device, workshop } = await machines();
+	const [here, there] = [device, workshop].map((id) => JSON.stringify(id));
+	const session = await begin(pi, {
+		main: [
+			code(`await tools.pi__subagents__tools__spawn({ name: "Stay", task: "stay: Try to leave." });`),
+			"Started.",
+			code(`await keep("other: " + (await Promise.all(["workshop", ${there}, "nowhere"].map((machine) => change("Stay", { location: at(machine) })))).join());
+await keep("own: " + [await change("Stay", { location: at("This device") }), await change("Stay", { location: at(${here}) }), await change("Stay", { location: { folder: ${JSON.stringify(base)} } }), await change("Stay", { location: null })].join());
+await keep("else: " + [await change("Stay", { model: null }), await change("Stay", { tools: null })].join());
+await keep("fork: " + (await outcome(tools.pi__subagents__tools__spawn({ name: "Fork", task: "quiet: Go.", context: "fork", location: at("workshop") }))));
+await keep("along: " + [await goTo(at("workshop")), await goTo(at("This device"))].join());`),
+			"Tried.",
+		],
+		stay: [
+			code(`await keep("itself: " + [await goTo(at("workshop")), await goTo(at("This device"))].join());`),
+			"Here.",
+		],
+	});
+	await say("Go.");
+	assert.deepEqual(await kept(session, 6), [
+		"itself: refused,done",
+		"other: refused,refused,refused",
+		"own: done,done,done,done",
+		"else: done,done",
+		"fork: refused",
+		"along: refused,done",
+	]);
+	assert.deepEqual(page.browser.errors, []);
+});
+
+it("moves a thread between ticked machines, and back only where the project's own is one", SSH, async () => {
+	const { pi, device, workshop } = await machines();
+	const session = await begin(pi, {
+		main: [
+			code(
+				`await tools.pi__subagents__tools__spawn({ name: "Far", task: "busy: Go." }); await keep("ticked: " + [await change("Far", { location: at("workshop") }), await change("Far", { location: null }), await change("Far", { location: at(${JSON.stringify(workshop)}) })].join());`,
+			),
+			"Moved.",
+			code(
+				`await keep("device: " + [await change("Far", { location: null }), await change("Far", { location: at("This device") }), await change("Far", { location: at("workshop") })].join());`,
+			),
+			"Tried.",
+			code(
+				`await keep("workshop: " + [await change("Far", { location: at("workshop") }), await change("Far", { tools: null })].join());
+await tools.pi__subagents__tools__stop({ name: "Far", archive: true });
+await tools.pi__subagents__tools__send({ to: "Far", message: "Go on." });
+await keep("restored: " + (await tools.pi__subagents__tools__list({})).agents.map(({ name, location }) => name + " " + (location.machine === ${JSON.stringify(workshop)})).join());
+await keep("home: " + (await change("Far", { location: at("This device") })));`,
+			),
+			"Done.",
+		],
+		// At work until it is stopped, so that no report of its comes between.
+		busy: [code(`await tools.bash({ command: "sleep 300" });`), "Fine."],
+	});
+	const tick = (...ticked: readonly string[]) =>
+		asPerson(async (ctx) => {
+			const project = await projectOf(ctx, session);
+			for (const [machine, name] of [
+				[device, "This device"],
+				[workshop, "workshop"],
+			] as const)
+				await project.setPlace!(
+					{ machine, ...(ticked.includes(name) ? { place: { machine, name, folder: base, vms: false } } : {}) },
+					ctx,
+				);
+		});
+	const heard = (text: string) =>
+		page.browser.wait(
+			`document.querySelector('[data-coding-session]').textContent.includes(${JSON.stringify(text)})`,
+		);
+	await tick("This device", "workshop");
+	await say("Go.");
+	assert.deepEqual(await kept(session, 1), ["ticked: done,done,done"]);
+	await heard("Moved.");
+	// Only the other one ticked: the project's own place is no way back.
+	await tick("workshop");
+	await say("Back.");
+	assert.equal((await kept(session, 2))[1], "device: refused,refused,done");
+	await heard("Tried.");
+	// Where it runs isn't ticked any more: it stays, changes and comes back there.
+	await tick("This device");
+	await say("On.");
+	assert.deepEqual((await kept(session, 5)).slice(2), ["workshop: done,done", "restored: Far true", "home: done"]);
 	assert.deepEqual(page.browser.errors, []);
 });

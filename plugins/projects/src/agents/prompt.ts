@@ -58,13 +58,13 @@ export function projectPrompt(role: "orchestrator" | "thread", context: ProjectC
 	if (role === "orchestrator" && places.length > 0)
 		lines.push(
 			"",
-			"The person chose where threads run, so that no one machine carries all the work. Start every thread with one of these locations, the one with the fewest open threads first unless the work needs a certain machine. Files are not shared between machines: say where things are.",
+			"The person chose where threads run, so that no one machine carries all the work. Start every thread with one of these locations, the one with the fewest open threads first unless the work needs a certain machine. Starting or moving one anywhere else is refused. Files are not shared between machines: say where things are.",
 			...listed(places),
 		);
 	if (role === "orchestrator" && places.length === 0)
 		lines.push(
 			"",
-			`${own === undefined ? "This project works on no machine, so neither do its threads" : `Threads run only on this project's own machine: leave \`location\` out, or give this one, in any folder there: \`${own}\``}. Starting one on another machine is refused until the person ticks that machine in the project's Machines tab (beside Context), so don't try others: ask the person when work needs one.`,
+			`${own === undefined ? "This project works on no machine, so neither do its threads" : `Threads run only on this project's own machine: leave \`location\` out, or give this one, in any folder there: \`${own}\``}. Starting one on another machine, or moving one there, is refused until the person ticks that machine in the project's Machines tab (beside Context), so don't try others: ask the person when work needs one.`,
 		);
 	if (role === "thread" && vm) lines.push("", ...VM);
 	if (pins.length > 0)

@@ -12,6 +12,8 @@
 - **Changed:** the ticks in Machines count from the start. A new project's threads run only on its own machine, the one
   shown ticked, until you tick others. Before, they could start on any machine until you changed a tick. Projects with
   ticks you set stay as they are, and threads that run elsewhere already go on.
+- Agents can't move a thread to a machine that isn't ticked either, nor can a thread move itself there. One that already
+  runs on such a machine goes on.
 - **Add to Projects**, in the ⋯ of a project you removed from the list, puts it back with everything in it.
 - Pi's **New** lists call it Project with threads, apart from Pi's own Project, and make one only in a session.
 - An artifact is no longer New once a custom view showed it.
