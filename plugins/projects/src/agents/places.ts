@@ -10,6 +10,19 @@ export function placeLine({ name, machine, folder }: Place, threads: number): st
 }
 
 /**
+ * The machine a spawn's `asked` means, found as Pi's spawn tool finds it: by id, else by a name, as written, that exactly
+ * one of the session's `machines` has (ticked or not); none where Pi would refuse it.
+ */
+export function machineNamed(
+	asked: string,
+	machines: readonly { readonly machine: string; readonly name: string }[],
+): string | undefined {
+	if (machines.some(({ machine }) => machine === asked)) return asked;
+	const named = machines.filter(({ name }) => name === asked);
+	return named.length === 1 ? named[0]!.machine : undefined;
+}
+
+/**
  * Why a thread may not start on `machine` (none: it works nowhere), or nothing: with no machine ticked, threads run
  * where the project does.
  */

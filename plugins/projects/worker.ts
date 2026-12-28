@@ -18,6 +18,7 @@ import {
 	obj,
 	oneOf,
 	opt,
+	type Static,
 	str,
 	ThingId,
 	union,
@@ -25,6 +26,7 @@ import {
 	type WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
+import { type MachineRow, Machines } from "@earendil-works/pi-roam/v1/environments";
 import { FilePath } from "@earendil-works/pi-roam/v1/files";
 import { conversationId, conversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { SubagentToolsKind } from "@earendil-works/pi-roam/v1/subagents";
@@ -49,7 +51,7 @@ import {
 	Steps,
 } from "./contract.ts";
 import { projectsPlugin } from "./plugin.ts";
-import { notHere, placeLine } from "./src/agents/places.ts";
+import { machineNamed, notHere, placeLine } from "./src/agents/places.ts";
 import { NO_WAITING, projectPrompt, type ToolNames, waitsForThread } from "./src/agents/prompt.ts";
 import { BRANCH_PATTERN, makeWorktree, REPO_PATTERN, removeWorktree } from "./src/agents/worktrees.ts";
 import { pullsIn } from "./src/pull-requests/pulls-in.ts";
@@ -107,10 +109,15 @@ export default defineFacet((host) => {
 		};
 		/** Threads start only on the machines the person ticked. */
 		const onlyPlaces = hook(ToolTask, {
-			beforeTool: async (call, api) => {
+			beforeTool: async (call, api, context) => {
 				if (call.name !== NAMES.spawn || orchestrates(api.conversationId) !== true) return undefined;
 				const asked = (call.arguments as { readonly location?: { readonly machine?: string } }).location?.machine;
-				const why = notHere(asked ?? locationOf(api.conversationId)?.machine, placesNow());
+				const places = placesNow();
+				let machine = asked ?? locationOf(api.conversationId)?.machine;
+				// Anything but a ticked machine's id may be a name, which only the session's own list of machines settles.
+				if (asked !== undefined && places.length > 0 && !places.some((place) => place.machine === asked))
+					machine = machineNamed(asked, await machinesNow(context));
+				const why = notHere(machine, places);
 				return why === undefined ? undefined : { block: why };
 			},
 		});
@@ -143,12 +150,22 @@ export default defineFacet((host) => {
 			},
 		});
 		let placesNow: () => readonly Place[] = () => [];
+		let machinesNow: (context: Context) => Promise<readonly Static<typeof MachineRow>[]> = async () => [];
 		thingHarness(self, ProjectKind, (things, { agent, here }) => {
 			const project = things.at(-1);
 			held = project?.thing;
 			if (project === undefined) return {};
 			const read = withTicks(project.ref, "read");
 			placesNow = () => read?.places.value ?? [];
+			machinesNow = (context) =>
+				chord(async (ctx) => {
+					// A list: followed for one look, then let go.
+					const watch = await (await ctx.get(Machines, { workspace: here.info.value.workspace })).machines.watch(
+						ctx,
+					);
+					await watch.stop();
+					return watch.value.rows;
+				}, context);
 			return {
 				description:
 					"This session's project: the line each thread shows in the person's list, the project's files and shared memory, and worktrees for threads.",

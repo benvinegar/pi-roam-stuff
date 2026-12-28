@@ -8,6 +8,7 @@
   thread's report has a curve, down to the reply it led to.
 - A line above the composer names the threads that work now, on a chip of its own that the conversation scrolls under.
 - Threads can give their steps and tick them off, with the note they write already.
+- A thread starts on a ticked machine given by its name too, not only by its id.
 
 ## [0.7.0]
 

@@ -5,7 +5,7 @@ import type { EpochMs } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import type { SubagentRow } from "@earendil-works/pi-roam/v1/sessions";
 import type { Place } from "../contract.ts";
-import { notHere, placeLine } from "../src/agents/places.ts";
+import { machineNamed, notHere, placeLine } from "../src/agents/places.ts";
 import { projectPrompt, waitsForThread } from "../src/agents/prompt.ts";
 import { pullNow } from "../src/pull-requests/pulls.ts";
 import { pullsIn } from "../src/pull-requests/pulls-in.ts";
@@ -78,7 +78,7 @@ it("tells the two roles apart, and adds what a person gave the project only when
 	const context = {
 		instructions: "Ship it",
 		memory: "- Use bun",
-		places: ["hornet"],
+		places: ["workshop"],
 		vm: false,
 		pins: ["/w/brief.md"],
 		files: ["/w/a.png"],
@@ -153,18 +153,38 @@ it("reads GitHub's answer, whatever it holds", () => {
 });
 
 it("keeps threads to the machines the person ticked, and says which", () => {
-	const hornet = { machine: "h", name: "hornet", folder: "/home/ben", vms: true } as Place;
+	const workshop = { machine: "h", name: "workshop", folder: "/home/maya", vms: true } as Place;
 	assert.equal(notHere("mac", []), undefined, "none ticked: where the project runs");
-	assert.equal(notHere("h", [hornet]), undefined);
-	assert.match(notHere("mac", [hornet]) ?? "", /hornet: `location: \{ machine: "h", folder: "\/home\/ben" \}`/);
-	assert.match(placeLine(hornet, 2), /\(2 open threads\)/);
+	assert.equal(notHere("h", [workshop]), undefined);
+	assert.match(notHere("mac", [workshop]) ?? "", /workshop: `location: \{ machine: "h", folder: "\/home\/maya" \}`/);
+	assert.match(placeLine(workshop, 2), /\(2 open threads\)/);
+});
+
+it("finds a machine as Pi's spawn does: by id, else by a name only one has, as written", () => {
+	const machines = [
+		{ machine: "d", name: "This device" },
+		{ machine: "w", name: "workshop" },
+		{ machine: "t1", name: "twin" },
+		{ machine: "t2", name: "twin" },
+		{ machine: "x", name: "w" },
+	];
+	const found = (asked: string) => machineNamed(asked, machines);
+	assert.equal(found("w"), "w", "an id wins over another machine's name");
+	assert.equal(found("workshop"), "w");
+	assert.equal(found("This device"), "d");
+	assert.equal(found("t2"), "t2");
+	assert.equal(found("twin"), undefined, "two have the name");
+	for (const other of ["this device", "Workshop", " workshop", "nowhere", ""]) assert.equal(found(other), undefined);
+	// A name no machine or several have is refused, with the ids to choose from.
+	const place = { machine: "t1", name: "twin", folder: "/home/maya", vms: false } as Place;
+	assert.match(notHere(found("twin"), [place]) ?? "", /machine: "t1"/);
 });
 
 it("tells only a thread on a machine with VMs to use one, and only the orchestrator where to start threads", () => {
-	const context = { instructions: "", memory: "", places: ["hornet: x"], vm: true, pins: [], files: [] };
+	const context = { instructions: "", memory: "", places: ["workshop: x"], vm: true, pins: [], files: [] };
 	assert.match(projectPrompt("thread", context, tools), /boxery lease acquire[\s\S]*boxery new/);
 	assert.doesNotMatch(projectPrompt("thread", { ...context, vm: false }, tools), /boxery/);
-	assert.doesNotMatch(projectPrompt("thread", context, tools), /hornet/);
-	assert.match(projectPrompt("orchestrator", context, tools), /- hornet: x/);
+	assert.doesNotMatch(projectPrompt("thread", context, tools), /workshop/);
+	assert.match(projectPrompt("orchestrator", context, tools), /- workshop: x/);
 	assert.doesNotMatch(projectPrompt("orchestrator", context, tools), /boxery/);
 });

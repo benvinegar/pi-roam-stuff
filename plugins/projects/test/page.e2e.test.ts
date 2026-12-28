@@ -17,6 +17,7 @@ import {
 	Workspace,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
+import { type MachineId, Machines } from "@earendil-works/pi-roam/v1/environments";
 import {
 	callAnswer,
 	DESKTOP,
@@ -69,6 +70,15 @@ afterEach(async () => {
 		await copy?.remove();
 	}
 });
+
+type Ctx = Parameters<Parameters<OpenedPage["server"]["host"]["root"]>[0]>[0];
+
+/** The project of `session`, once it is made. */
+async function projectOf(ctx: Ctx, session: WorkspaceId) {
+	const things = await ctx.get(ThingsList, { workspace: session, kind: ProjectKind.name, from: "" });
+	const { rows } = await until(things.list, (list) => list.rows.length > 0, ctx);
+	return ctx.get(ProjectKind.contract, { workspace: session, thing: idOf(ProjectKind, rows[0]!)! });
+}
 
 const shot = async (name: string) => {
 	const folder = process.env.PROJECTS_SHOTS;
@@ -405,14 +415,12 @@ it("refuses a thread on a machine the person didn't tick", async () => {
 	const session = (await browser.evaluate("location.pathname.split('/')[3]")) as WorkspaceId;
 	await server.host.root(
 		async (ctx) => {
-			const things = await ctx.get(ThingsList, { workspace: session, kind: ProjectKind.name, from: "" });
-			const { rows } = await until(things.list, (list) => list.rows.length > 0, ctx);
-			const project = await ctx.get(ProjectKind.contract, {
-				workspace: session,
-				thing: idOf(ProjectKind, rows[0]!)!,
-			});
+			const project = await projectOf(ctx, session);
 			const machine = "another-machine" as Place["machine"];
-			await project.setPlace!({ machine, place: { machine, name: "hornet", folder: "/home/ben", vms: true } }, ctx);
+			await project.setPlace!(
+				{ machine, place: { machine, name: "workshop", folder: "/home/maya", vms: true } },
+				ctx,
+			);
 		},
 		context,
 		{ principal: page.as },
@@ -422,10 +430,10 @@ it("refuses a thread on a machine the person didn't tick", async () => {
 	await browser.click('[data-projects-panel] [aria-pressed="false"]');
 	await browser.wait("document.querySelector('[data-projects-text=\"memory\"]')?.value.includes('chose where')");
 	await browser.click('[data-projects-tab="machines"]');
-	await browser.settled('[data-projects-place="hornet"]');
+	await browser.settled('[data-projects-place="workshop"]');
 	// That machine isn't this Pi's: it can still be unticked.
 	await browser.wait(
-		"document.querySelector('[data-projects-place=\"hornet\"]').textContent.includes('Removed from Pi')",
+		"document.querySelector('[data-projects-place=\"workshop\"]').textContent.includes('Removed from Pi')",
 	);
 	// This device joins it, with its folder and VMs in reach; then the gone one goes, and the last can't.
 	const here = '[data-projects-place="This device"]';
@@ -436,8 +444,8 @@ it("refuses a thread on a machine the person didn't tick", async () => {
 		`document.querySelector('${here} [data-projects-vms] [role="checkbox"]').getAttribute('aria-checked') === 'true'`,
 	);
 	await shot("8-machines");
-	await browser.click('[data-projects-place="hornet"] label');
-	await browser.wait("document.querySelector('[data-projects-place=\"hornet\"]') === null");
+	await browser.click('[data-projects-place="workshop"] label');
+	await browser.wait("document.querySelector('[data-projects-place=\"workshop\"]') === null");
 	await browser.wait(`document.querySelector('${here} [role="checkbox"]').getAttribute('aria-disabled') === 'true'`);
 	// The tab has an address of its own, and the machines are in it alone: the gear keeps the other settings.
 	await browser.reload();
@@ -446,5 +454,75 @@ it("refuses a thread on a machine the person didn't tick", async () => {
 	await browser.settled("[data-projects-settings] [data-projects-reacts]");
 	assert.equal(await browser.evaluate("document.querySelector('[data-projects-place]')"), null);
 	await shot("9-settings");
+	assert.deepEqual(browser.errors, []);
+});
+
+it("starts a thread on a ticked machine given by its name, as by its id, and on no other", async () => {
+	const { server, browser } = page;
+	const asPerson = <V>(work: Parameters<typeof server.host.root<V>>[0]) =>
+		server.host.root(work, context, { principal: page.as });
+	const pi = await asPerson(
+		async (ctx) => (await ctx.get(Workspace, { workspace: PI_WORKSPACE })).info.value.workspace,
+	);
+	const key = Buffer.concat([
+		Buffer.from([0, 0, 0, 11]),
+		Buffer.from("ssh-ed25519"),
+		Buffer.from([0, 0, 0, 32]),
+		Buffer.alloc(32, 7),
+	]).toString("base64");
+	const machines = await asPerson(async (ctx) => {
+		const place = await ctx.get(Workspace, { workspace: PI_WORKSPACE });
+		for (const name of ["workshop", "twin", "twin"])
+			await place.makeThing!(
+				{
+					kind: "pi.ssh.host" as KindName,
+					name,
+					input: { address: { host: "127.0.0.1" }, hostKeys: [`ssh-ed25519 ${key}`], signIn: { kind: "system" } },
+				},
+				ctx,
+			);
+		const list = await ctx.get(Machines, { workspace: pi });
+		return (await until(list.machines, ({ rows }) => rows.length === 4, ctx)).rows;
+	});
+	const id = (name: string) => machines.find((row) => row.name === name)!.machine;
+	const asks = ["This device", id("This device"), "this device", "workshop", id("workshop"), "twin", "nowhere"];
+	await testModelProvider(
+		server,
+		{
+			workspace: pi,
+			by: page.as,
+			script: [
+				callAnswer("codemode", {
+					code: `const went = [];
+for (const [at, machine] of ${JSON.stringify(asks)}.entries())
+	went.push(await tools.pi__subagents__tools__spawn({ name: "Thread " + at, task: "Go.", tools: [], location: { machine, folder: ${JSON.stringify(tmpdir())} } }).then(() => "started", (error) => (String(error).includes("chose where") ? "refused" : String(error))));
+await tools.benv__projects__project__remember({ line: went.join(", ") });`,
+				}),
+				"Done.",
+			],
+		},
+		context,
+	);
+	await page.open(`/w/${pi}?app=pi.coding.app`);
+	await browser.settled("[data-projects-new]");
+	await browser.click("[data-projects-new]");
+	await browser.settled('input[aria-label="Project name"]');
+	await browser.type('input[aria-label="Project name"]', "Names");
+	await browser.click('[data-sheet-frame] button[type="submit"]');
+	await browser.settled("[data-projects-panel]");
+	const session = (await browser.evaluate("location.pathname.split('/')[3]")) as WorkspaceId;
+	await asPerson(async (ctx) => {
+		const at = await projectOf(ctx, session);
+		for (const name of ["This device", "twin"]) {
+			const machine: MachineId = id(name);
+			await at.setPlace!({ machine, place: { machine, name, folder: tmpdir(), vms: false } }, ctx);
+		}
+	});
+	await browser.type('[data-coding-session] [contenteditable="true"]', "Go.");
+	await browser.enter();
+	const memory = await asPerson(async (ctx) =>
+		until((await projectOf(ctx, session)).memory!, (text) => text !== "", ctx),
+	);
+	assert.equal(memory.replace(/^- /, ""), "started, started, refused, refused, refused, refused, refused");
 	assert.deepEqual(browser.errors, []);
 });
