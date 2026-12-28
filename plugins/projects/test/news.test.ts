@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import type { Watched } from "../contract.ts";
-import { newsOf, newsText, type PullNow, told, WAKES_MAX } from "../news.ts";
-import { pullNow } from "../pulls.ts";
+import { newsOf, newsText, type PullNow, told, WAKES_MAX } from "../src/pull-requests/news.ts";
+import { pullNow } from "../src/pull-requests/pulls.ts";
 
 const url = "https://github.com/acme/films/pull/7";
 const fresh: Watched = { conversation: "2" as ConversationKey, failed: "", conflict: "", said: "", wakes: 0 };

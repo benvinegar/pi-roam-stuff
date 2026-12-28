@@ -48,12 +48,12 @@ import {
 	STEPS_MAX,
 	Steps,
 } from "./contract.ts";
-import { samePin } from "./items.ts";
-import { notHere, placeLine } from "./places.ts";
 import { projectsPlugin } from "./plugin.ts";
-import { NO_WAITING, projectPrompt, type ToolNames, waitsForThread } from "./prompt.ts";
-import { pullsIn } from "./pulls-in.ts";
-import { BRANCH_PATTERN, makeWorktree, REPO_PATTERN, removeWorktree } from "./worktrees.ts";
+import { notHere, placeLine } from "./src/agents/places.ts";
+import { NO_WAITING, projectPrompt, type ToolNames, waitsForThread } from "./src/agents/prompt.ts";
+import { BRANCH_PATTERN, makeWorktree, REPO_PATTERN, removeWorktree } from "./src/agents/worktrees.ts";
+import { pullsIn } from "./src/pull-requests/pulls-in.ts";
+import { samePin } from "./src/shared/items.ts";
 
 const NOTE = agentTool(ProjectKind.name, "note");
 const ADD_FILES = agentTool(ProjectKind.name, "add-files");

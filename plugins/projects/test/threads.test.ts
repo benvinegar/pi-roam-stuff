@@ -5,11 +5,11 @@ import type { EpochMs } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import type { SubagentRow } from "@earendil-works/pi-roam/v1/sessions";
 import type { Place } from "../contract.ts";
-import { notHere, placeLine } from "../places.ts";
-import { projectPrompt, waitsForThread } from "../prompt.ts";
-import { pullNow } from "../pulls.ts";
-import { pullsIn } from "../pulls-in.ts";
-import { pullGroups, threadGroups } from "../threads.ts";
+import { notHere, placeLine } from "../src/agents/places.ts";
+import { projectPrompt, waitsForThread } from "../src/agents/prompt.ts";
+import { pullNow } from "../src/pull-requests/pulls.ts";
+import { pullsIn } from "../src/pull-requests/pulls-in.ts";
+import { pullGroups, threadGroups } from "../src/shared/threads.ts";
 
 const row = (key: string, name: string, run: SubagentRow["run"], at: number): SubagentRow => ({
 	conversation: key as ConversationKey,

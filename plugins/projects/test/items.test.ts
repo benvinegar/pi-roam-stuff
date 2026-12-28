@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import type { EpochMs, ThingId } from "@earendil-works/pi-roam/v1";
 import type { ProjectFile } from "../contract.ts";
-import { fileKey, fileName, type Item, listItems, samePin } from "../items.ts";
+import { fileKey, fileName, type Item, listItems, samePin } from "../src/shared/items.ts";
 
 const file = (path: string) => ({ machine: "m1", path }) as ProjectFile;
 const row = (path: string, at: number, kind: "file" | "folder" = "file", added = false): Item => ({

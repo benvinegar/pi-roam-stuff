@@ -27,13 +27,13 @@ import {
 	View,
 	Watch,
 } from "./contract.ts";
-import { sameFile, samePin } from "./items.ts";
 import { messages } from "./messages.ts";
-import { newsOf, told } from "./news.ts";
-import { planned } from "./plan.ts";
 import { projectsPlugin } from "./plugin.ts";
-import { readPulls } from "./pulls.ts";
-import { serveWatch } from "./watch.ts";
+import { newsOf, told } from "./src/pull-requests/news.ts";
+import { readPulls } from "./src/pull-requests/pulls.ts";
+import { serveWatch } from "./src/pull-requests/watch.ts";
+import { sameFile, samePin } from "./src/shared/items.ts";
+import { planned } from "./src/shared/plan.ts";
 
 /** How many threads' notes a project keeps, the newest: a long project's old ones go. */
 const NOTES_KEPT = 200;

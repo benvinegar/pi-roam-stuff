@@ -6,17 +6,17 @@ import { contribute, defineFacet, MyMarks, Translations } from "@earendil-works/
 import { thingPage, ViewAgendaIcon } from "@earendil-works/pi-roam/v1/web";
 import { CodingRailActions, CodingRailSections } from "@earendil-works/pi-roam/v1/web/coding";
 import { composerPart, SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
-import { TakeAsked } from "./ask-pi.tsx";
 import { Listed, ProjectKind } from "./contract.ts";
 import { ThreadsPane } from "./contract.web.ts";
 import { messages } from "./messages.ts";
-import { OpenThreads } from "./open-threads.tsx";
 import { projectsPlugin } from "./plugin.ts";
-import { listedChange } from "./project-hold.ts";
-import { ProjectsSection } from "./rail.tsx";
-import { Starters } from "./starters.tsx";
-import { threadLines } from "./thread-lines.tsx";
-import { ThreadsPaneView, threadsRoute } from "./threads-pane.tsx";
+import { TakeAsked } from "./src/chat/ask-pi.tsx";
+import { Starters } from "./src/chat/starters.tsx";
+import { threadLines } from "./src/chat/thread-lines.tsx";
+import { OpenThreads } from "./src/panel/open-threads.tsx";
+import { ThreadsPaneView, threadsRoute } from "./src/panel/threads-pane.tsx";
+import { ProjectsSection } from "./src/rail.tsx";
+import { listedChange } from "./src/shared/project-hold.ts";
 
 export default defineFacet((host, self) => {
 	thingPage(self, ProjectKind, {

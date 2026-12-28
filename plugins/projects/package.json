@@ -29,7 +29,7 @@
 	"files": [
 		"*.ts",
 		"*.tsx",
-		"*.css",
+		"src",
 		"plugin.json",
 		"README.md",
 		"CHANGELOG.md"

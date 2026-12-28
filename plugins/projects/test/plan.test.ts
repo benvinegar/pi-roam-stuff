@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
-import { planned, saysLine, standing } from "../plan.ts";
-import { isScripts, threadNamed, threadStarted, threadsOf } from "../thread-calls.ts";
+import { isScripts, threadNamed, threadStarted, threadsOf } from "../src/chat/thread-calls.ts";
+import { planned, saysLine, standing } from "../src/shared/plan.ts";
 
 it("starts new steps with none done, and never counts past the last", () => {
 	assert.equal(planned(undefined, undefined, 1), undefined, "nothing to be done with");
