@@ -343,6 +343,7 @@ const HEADINGS = {
 	resolved: "groupResolved",
 } as const satisfies Record<Group, string>;
 
+// The transcript over its composer follows Pi Roam's subagent-pane.tsx and session-frame.tsx (MIT, © 2026 Earendil Inc.).
 /** One thread: its name, Resolve or Reopen, and its conversation with a composer for those who may write. */
 function ThreadView({
 	session,
