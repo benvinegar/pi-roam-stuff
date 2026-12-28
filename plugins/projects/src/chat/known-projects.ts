@@ -13,6 +13,19 @@ export function setKnownProjects(sessions: ReadonlySet<string>): void {
 	for (const listener of listeners) listener();
 }
 
+/** Sessions this page is making a project of in one of Pi's own sheets, which don't say when it is made. */
+const expected = new Set<string>();
+
+/** Has the page hold list `session` under Projects once it is a project; `false`: not after all. */
+export function expectProject(session: string, expects: boolean): void {
+	if (expects) expected.add(session);
+	else expected.delete(session);
+}
+
+/** Those of `sessions` that were expected, each once. */
+export const takeExpected = (sessions: readonly string[]): readonly string[] =>
+	sessions.filter((session) => expected.delete(session));
+
 /** Whether `session` is known to be a project now. */
 export const isKnownProject = (session: string): boolean => known.has(session);
 

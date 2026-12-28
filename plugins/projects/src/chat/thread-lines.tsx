@@ -15,6 +15,7 @@ import {
 	contribute,
 	type FacetHost,
 	type FacetSelf,
+	MyMarks,
 	PI_WORKSPACE,
 	type PiRoamPrincipal,
 	type SessionId,
@@ -29,6 +30,7 @@ import {
 	componentOf,
 	pageHold,
 	useAction,
+	useHeld,
 	useMessages,
 	useRegistry,
 	useSelection,
@@ -49,7 +51,8 @@ import { type ComponentType, useEffect, useLayoutEffect, useRef, useState } from
 import { Projects } from "../../contract.ts";
 import { messages } from "../../messages.ts";
 import { projectsPlugin } from "../../plugin.ts";
-import { isKnownProject, setKnownProjects, useKnownProjects } from "./known-projects.ts";
+import { listedChange } from "../shared/project-hold.ts";
+import { isKnownProject, setKnownProjects, takeExpected, useKnownProjects } from "./known-projects.ts";
 import { isScripts, type NamedThread, threadNamed, threadStarted, threadsOf } from "./thread-calls.ts";
 import styles from "./thread-lines.module.css";
 import { ThreadLink, ThreadsLink } from "./thread-link.tsx";
@@ -81,17 +84,24 @@ export function threadLines(host: FacetHost<PiRoamPrincipal>, self: FacetSelf): 
 }
 
 const INFO = ["info"] as const;
+const NO_READ = [] as const;
 
 /** Keeps which sessions are projects: every project the person sees, wherever it is. */
 function KnowProjects({ under }: { readonly under: WorkspaceId }) {
 	const projects = useSelection(Projects, { workspace: under });
 	const { overlap } = useAction();
 	const ready = projects.kind === "ready" ? projects : undefined;
+	const held = useHeld(MyMarks, {}, NO_READ);
+	const marks = held.kind === "ready" ? held.held.plain : undefined;
 	useEffect(() => {
 		if (ready === undefined) return;
-		setKnownProjects(new Set(ready.rows.map(({ parent }) => parent)));
+		const sessions = ready.rows.map(({ parent }) => parent);
+		setKnownProjects(new Set(sessions));
+		if (marks !== undefined)
+			for (const session of takeExpected(sessions))
+				void overlap((ctx) => marks.set(listedChange(session as WorkspaceId, true), ctx));
 		if (ready.moreAfter) void overlap((ctx) => ready.more(ctx));
-	}, [ready, overlap]);
+	}, [ready, marks, overlap]);
 	return null;
 }
 

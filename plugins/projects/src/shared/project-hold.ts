@@ -4,13 +4,14 @@ import { idOf, MyMarks, type SessionId, type WorkspaceId } from "@earendil-works
 import { type Read, useHeld, useMakeIn, useThing, useThings } from "@earendil-works/pi-roam/v1/web";
 import { useCallback } from "react";
 import { Listed, ProjectKind } from "../../contract.ts";
+import { firstProject } from "./one-project.ts";
 
 const NO_READ = [] as const;
 
 /** Session `session`'s project, reading `read` of it; `none` where it isn't one. */
 export function useProject<const R extends Read<(typeof ProjectKind)["contract"]>>(session: SessionId, read: R) {
 	const listed = useThings(session, { kind: ProjectKind });
-	const row = listed.kind === "ready" ? listed.rows.find(({ from }) => from === null) : undefined;
+	const row = listed.kind === "ready" ? firstProject(listed.rows.filter(({ from }) => from === null)) : undefined;
 	const project = row === undefined ? undefined : idOf(ProjectKind, row);
 	const hold = useThing(ProjectKind, session, project, read);
 	if (listed.kind !== "ready") return listed;

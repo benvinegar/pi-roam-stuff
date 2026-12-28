@@ -33,6 +33,7 @@ import { newsOf, told } from "./src/pull-requests/news.ts";
 import { readPulls } from "./src/pull-requests/pulls.ts";
 import { serveWatch } from "./src/pull-requests/watch.ts";
 import { sameFile, samePin } from "./src/shared/items.ts";
+import { projectIn } from "./src/shared/one-project.ts";
 import { planned } from "./src/shared/plan.ts";
 
 /** How many threads' notes a project keeps, the newest: a long project's old ones go. */
@@ -99,6 +100,11 @@ export default defineFacet((host) => {
 			Places,
 			Views,
 		],
+		// A session is one project. Two made in the same moment, or one moved in, are not caught: `firstProject` is for them.
+		making: async ({ workspace }, ctx) => {
+			if ((await projectIn(workspace, ctx)) !== undefined)
+				throw forbidden("projects: this session is a project already", { message: messages.message("makeSecond") });
+		},
 		implement: ({ thing, self }) => {
 			const goal = Goal.at(self, thing);
 			const notes = StoredNotes.at(self, thing);

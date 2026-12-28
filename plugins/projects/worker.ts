@@ -56,6 +56,7 @@ import { NO_WAITING, projectPrompt, type ToolNames, waitsForThread } from "./src
 import { BRANCH_PATTERN, makeWorktree, REPO_PATTERN, removeWorktree } from "./src/agents/worktrees.ts";
 import { pullsIn } from "./src/pull-requests/pulls-in.ts";
 import { samePin } from "./src/shared/items.ts";
+import { firstProject } from "./src/shared/one-project.ts";
 
 const NOTE = agentTool(ProjectKind.name, "note");
 const ADD_FILES = agentTool(ProjectKind.name, "add-files");
@@ -159,7 +160,8 @@ export default defineFacet((host) => {
 		let placesNow: () => readonly Place[] = () => [];
 		let machinesNow: (context: Context) => Promise<readonly Static<typeof MachineRow>[]> = async () => [];
 		thingHarness(self, ProjectKind, (things, { agent, here }) => {
-			const project = things.at(-1);
+			// The panel's, too: one living above the session, or a second one here, is not this session's.
+			const project = firstProject(things.filter(({ depth }) => depth === 0));
 			held = project?.thing;
 			if (project === undefined) return {};
 			const read = withTicks(project.ref, "read");

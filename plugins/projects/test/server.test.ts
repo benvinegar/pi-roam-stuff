@@ -69,3 +69,8 @@ it("keeps a view's name and artifact apart", async () => {
 		await assert.rejects(ref.addView!({}, ctx));
 	});
 });
+
+it("makes one project where one is made", async () => {
+	await k.thingIn(k.pi);
+	await assert.rejects(k.thingIn(k.pi), /a project already/);
+});

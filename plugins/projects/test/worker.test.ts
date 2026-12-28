@@ -2,7 +2,15 @@
 // conversation's note reaches the project.
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, it } from "node:test";
-import { BACKGROUND_CONTEXT as context, idOf, ThingsList, until, Workspace } from "@earendil-works/pi-roam/v1";
+import {
+	BACKGROUND_CONTEXT as context,
+	idOf,
+	PI_WORKSPACE,
+	ThingsList,
+	until,
+	Workspace,
+	type WorkspaceId,
+} from "@earendil-works/pi-roam/v1";
 import {
 	owner,
 	TEST_MODEL_PROVIDER,
@@ -13,7 +21,7 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
-import { ProjectKind } from "../contract.ts";
+import { type ProjectId, ProjectKind } from "../contract.ts";
 import { pluginCopy } from "./plugin-copy.ts";
 
 let t: TestServer;
@@ -89,5 +97,56 @@ it("tells the orchestrator its role and goal, and takes a note", async () => {
 		assert.deepEqual(Object.values(plans), [{ steps: ["Cut it", "Share it"], done: 1 }]);
 		assert.equal(Object.values(project.notes!.value)[0]?.line, "First cut is ready");
 	});
+	assert.deepEqual(h.errors, []);
+});
+
+it("works with a session's first project where it has two, and with none from above it", async () => {
+	const principal = await owner(t, context);
+	const asOwner = <V>(work: Parameters<typeof t.host.root<V>>[0]) => t.host.root(work, context, { principal });
+	const make = (workspace: string, name: string, goal: string) =>
+		asOwner(async (ctx) => {
+			const place = await ctx.get(Workspace, { workspace: workspace as WorkspaceId });
+			const { thing } = await place.makeThing!({ kind: ProjectKind.name, name, input: {} }, ctx);
+			const at = place.info.value.workspace;
+			await (await ctx.get(ProjectKind.contract, { workspace: at, thing: thing as ProjectId })).setGoal!(
+				{ goal },
+				ctx,
+			);
+			return thing;
+		});
+	const section = async () => {
+		h.respond([fauxAssistantMessage([fauxText("Hello.")])]);
+		await h.ask("Hi", context);
+		return h.sections().get("project") ?? "";
+	};
+	const goalIs = (goal: string) => (held: { readonly ref: object }) =>
+		(held.ref as { goal?: { value: string } }).goal?.value === goal;
+	// One living in Pi reaches every session below, and makes none of them a project.
+	const stray = await make(PI_WORKSPACE, "Stray", "Stray goal");
+	await h.held(stray, goalIs("Stray goal"), context);
+	assert.equal(await section(), "");
+	await asOwner(async (ctx) => {
+		await (await ctx.get(Workspace, { workspace: PI_WORKSPACE })).removeThing!({ thing: stray }, ctx);
+	});
+
+	const first = await make(h.workspace, "First", "First goal");
+	await h.held(first, goalIs("First goal"), context);
+	assert.match(await section(), /First goal/);
+	await assert.rejects(make(h.workspace, "Second", "Second goal"), /a project already/);
+	// One can still be moved in: the first stays what its agents work with, and both stay there.
+	const second = await make(PI_WORKSPACE, "Second", "Second goal");
+	await asOwner(async (ctx) => {
+		const from = (await ctx.get(Workspace, { workspace: PI_WORKSPACE })).info.value.workspace;
+		await (await ctx.get(Workspace, { workspace: h.workspace })).moveThing!({ thing: second, from }, ctx);
+	});
+	await h.held(second, (held) => held.depth === 0 && goalIs("Second goal")(held), context);
+	h.respond([
+		script('return await tools.benv__projects__project__remember({ line: "Kept in the first" });'),
+		fauxAssistantMessage([fauxText("Noted.")]),
+	]);
+	assert.equal((await h.ask("Remember it.", context)).status, "done");
+	const now = await section();
+	assert.match(now, /First goal[\s\S]*Kept in the first/);
+	assert.doesNotMatch(now, /Second goal/);
 	assert.deepEqual(h.errors, []);
 });

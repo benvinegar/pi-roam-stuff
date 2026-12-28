@@ -9,6 +9,7 @@ import { machineNamed, notHere, notOwn, placeLine } from "../src/agents/places.t
 import { projectPrompt, waitsForThread } from "../src/agents/prompt.ts";
 import { pullNow } from "../src/pull-requests/pulls.ts";
 import { pullsIn } from "../src/pull-requests/pulls-in.ts";
+import { firstProject } from "../src/shared/one-project.ts";
 import { pullGroups, threadGroups } from "../src/shared/threads.ts";
 
 const row = (key: string, name: string, run: SubagentRow["run"], at: number): SubagentRow => ({
@@ -229,4 +230,11 @@ it("tells only a thread on a machine with VMs to use one, and only the orchestra
 	assert.doesNotMatch(projectPrompt("thread", context, tools), /workshop/);
 	assert.match(projectPrompt("orchestrator", context, tools), /- workshop: x/);
 	assert.doesNotMatch(projectPrompt("orchestrator", context, tools), /boxery/);
+});
+
+it("takes the first project made, in whatever order they are listed", () => {
+	const [first, second] = [{ thing: "01a2be34-c510" }, { thing: "01a2be35-0001" }];
+	assert.equal(firstProject([first, second]), first);
+	assert.equal(firstProject([second, first]), first);
+	assert.equal(firstProject([]), undefined);
 });

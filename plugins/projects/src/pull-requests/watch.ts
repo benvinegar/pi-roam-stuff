@@ -23,6 +23,7 @@ import {
 import { ConversationChoice, SessionControl } from "@earendil-works/pi-roam/v1/sessions";
 import { type News, ProjectKind, Projects } from "../../contract.ts";
 import { projectsPlugin } from "../../plugin.ts";
+import { projectIn } from "../shared/one-project.ts";
 import { newsText } from "./news.ts";
 
 /** How often GitHub is asked; `BENV_PROJECTS_WATCH_MS` for tests. */
@@ -53,6 +54,8 @@ async function pass(ctx: Ctx<PiRoamPrincipal>): Promise<void> {
 			const thing = idOf(ProjectKind, { thing: row.row as never, kind: row.kind } as never);
 			if (thing === undefined) continue;
 			try {
+				// A session's second project is nobody's: its agents work with the first.
+				if ((await projectIn(row.parent, ctx)) !== thing) continue;
 				await project(row.parent, thing, ctx);
 			} catch (error) {
 				ctx.abortSignal?.throwIfAborted();

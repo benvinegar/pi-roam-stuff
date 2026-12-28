@@ -18,6 +18,7 @@ import {
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { type MachineId, Machines } from "@earendil-works/pi-roam/v1/environments";
+import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	callAnswer,
 	DESKTOP,
@@ -585,10 +586,8 @@ await project("show_artifact", { artifact: document });`,
 	await browser.enter();
 	// A picture that isn't there is named, not an empty box.
 	await browser.wait("document.querySelector('[data-projects-missing]')?.textContent === 'header.pngNot found'");
-	assert.equal(
-		await browser.evaluate("document.querySelector('[data-projects-outputs] [data-projects-thumbnail]')"),
-		null,
-	);
+	// Asked for again once its thread rests, so for a moment it may be a picture on its way.
+	await browser.wait("document.querySelector('[data-projects-outputs] [data-projects-thumbnail]') === null");
 	// Seen in a custom view, an artifact is no longer new.
 	const artifact = "document.querySelector('[data-projects-artifact]')";
 	await browser.wait(`${artifact}?.textContent.includes('New')`);
@@ -597,7 +596,8 @@ await project("show_artifact", { artifact: document });`,
 	// Its tab is cut off at the panel's edge, where the browser's own press misses it.
 	await browser.evaluate("document.querySelector('[data-projects-tab=\"view\"]').click()");
 	await browser.settled('[data-projects-view="shown"]');
-	await browser.click('[data-projects-tab="threads"]');
+	// The tabs still scroll to the view's: a press by its place would land on the next one.
+	await browser.evaluate("document.querySelector('[data-projects-tab=\"threads\"]').click()");
 	await browser.wait(`${artifact} !== null && !${artifact}.textContent.includes('New')`);
 	await browser.evaluate("new Promise((done) => setTimeout(done, 1200))");
 	await shot("11-seen-in-a-view");
@@ -617,6 +617,74 @@ await project("show_artifact", { artifact: document });`,
 		"document.querySelector('[data-sheet-frame]')?.textContent.includes('A project lives in a session')",
 	);
 	await shot("13-made-in-a-session");
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
+});
+
+it("makes a session one project from its own settings, listed at once, and never a second", async () => {
+	const { server, browser } = page;
+	const asPerson = <V>(work: (ctx: Ctx) => Promise<V>) => server.host.root(work, context, { principal: page.as });
+	const { pi: root, session } = await asPerson(async (ctx) => {
+		const pi = await ctx.get(Workspace, { workspace: PI_WORKSPACE });
+		const input = { model: null, location: null };
+		const made = await pi.makeWorkspace!({ kind: SessionWorkspace.name, name: "Plain", input }, ctx);
+		return { pi: pi.info.value.workspace, session: made.workspace };
+	});
+	const press = async (text: string) => {
+		const found = `[...document.querySelectorAll('button, a')].findLast((e) => e.checkVisibility() && e.textContent.trim().startsWith(${JSON.stringify(text)}))`;
+		await browser.wait(`${found} !== undefined && !${found}.disabled`);
+		await browser.evaluate(`${found}.click()`);
+	};
+	const sheet = "document.querySelector('[data-sheet-frame]')";
+	const step = async () => {
+		await press("New here");
+		await browser.wait(`${sheet}?.textContent.includes('Configuration')`);
+		await press("Configuration");
+		await press("Project with threads");
+	};
+	await page.open(`/w/${root}/${session}?app=pi.coding.app`);
+	// Settings of a session are a tab beside its conversation, from its row's menu.
+	await browser.click("[data-coding-places] [data-coding-item] [data-coding-more]");
+	await browser.settled('[role="menu"]');
+	await browser.evaluate(
+		"[...document.querySelectorAll('[role=\"menuitem\"]')].find((e) => e.textContent.trim() === 'Settings').setAttribute('data-test-settings', '')",
+	);
+	await browser.click("[data-test-settings]");
+	await step();
+	assert.equal(await browser.evaluate("document.querySelector('[data-projects-row]')"), null);
+	await press("Make");
+	await browser.wait(`${sheet} === null`);
+	await browser.wait("document.querySelector('[data-projects-row]')?.textContent.includes('Plain')");
+	// The way back up from the new thing's own settings, which opened.
+	await press("Settings");
+	await step();
+	await browser.wait(`${sheet}?.textContent.includes('This session is a project already.')`);
+	assert.equal(
+		await browser.evaluate(
+			`[...${sheet}.querySelectorAll('button')].find((e) => e.textContent.trim() === 'Make').disabled`,
+		),
+		true,
+	);
+	await browser.evaluate("new Promise((done) => setTimeout(done, 600))");
+	await shot("14-one-project");
+
+	// Where a move left it two, the panel shows the first, as its agents do.
+	await asPerson(async (ctx) => {
+		await (await projectOf(ctx, session)).setGoal!({ goal: "The first" }, ctx);
+		const pi = await ctx.get(Workspace, { workspace: PI_WORKSPACE });
+		const { thing } = await pi.makeThing!({ kind: ProjectKind.name, name: "Another", input: {} }, ctx);
+		await (await ctx.get(Workspace, { workspace: session })).moveThing!(
+			{ thing, from: pi.info.value.workspace },
+			ctx,
+		);
+	});
+	await page.open(`/w/${root}/${session}?app=pi.coding.app`);
+	const tab = "[...document.querySelectorAll('[role=\"tab\"]')].find((e) => e.textContent.includes('Project'))";
+	await browser.wait(`${tab} !== undefined`);
+	await browser.evaluate(`${tab}.click()`);
+	await browser.settled("[data-projects-panel]");
+	await browser.click('[data-projects-tab="context"]');
+	await browser.wait("document.querySelector('[data-projects-text=\"instructions\"]')?.value === 'The first'");
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
 });

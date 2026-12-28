@@ -5,6 +5,7 @@ import { projectsPlugin } from "./plugin.ts";
 export const messages = projectsPlugin.messages({
 	en: {
 		kindTitle: "Project with threads",
+		makeSecond: "This session is a project already.",
 		makeElsewhere: "A project lives in a session. Press + next to Projects in the sidebar to make one.",
 		tickRead: "Read",
 		tickNote: "Update notes and add files",

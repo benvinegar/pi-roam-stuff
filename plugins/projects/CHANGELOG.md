@@ -16,6 +16,9 @@
 - Pi's **New** lists call it Project with threads, apart from Pi's own Project, and make one only in a session.
 - An artifact is no longer New once a custom view showed it.
 - A thread's picture that isn't there says so by its name, in place of an empty box.
+- A session is one project: a second can't be made in it. One that has two already uses the first everywhere, where
+  agents used the last and so missed its instructions, memory and ticks. Nothing is deleted.
+- A project made with Pi's **New here** in a session is under Projects at once.
 - The only ticked machine says why it can't be unticked: threads need at least one.
 
 ## [0.7.0]
