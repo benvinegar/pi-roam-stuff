@@ -3,6 +3,23 @@
 Projects with an orchestrator, for [Pi Roam](https://pi.dev). A project is one long-running session. You talk to its
 orchestrator, which splits the work into threads. The threads are the session's subagents.
 
+![A project's conversation, with the Project panel beside it](docs/images/projects-panel.png)
+
+_The conversation with the orchestrator, and the Project panel with every thread and what it made._
+
+![A card with a thread's five steps, over the thread's line in the conversation](docs/images/projects-hover-card.png)
+
+_Point at a thread's line to see its steps and how far it is._
+
+![The line above the composer, naming two threads](docs/images/projects-working-line.png)
+
+_The line above the composer names the threads at work._
+
+| Context | A custom view |
+| --- | --- |
+| ![Instructions, memory, a pinned document and files](docs/images/projects-context.png) | ![A launch checklist in a tab of its own](docs/images/projects-custom-view.png) |
+| _What every agent of the project reads and shares._ | _One artifact in a tab of its own._ |
+
 ## What it adds
 
 - **Projects in the sidebar.** A section above your sessions, the newest activity first. An amber dot means a question

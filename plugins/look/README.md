@@ -3,6 +3,22 @@
 Shows Pi's panes as rounded sheets on a tinted background, with pill tabs and soft shadows, in light and dark.
 With several panes open, the one with the keyboard has a blue tab.
 
+| Pi's own look | Cards |
+| --- | --- |
+| ![A session with three panes in Pi's own look](docs/images/look-before-light.png) | ![The same session with Cards](docs/images/look-split-light.png) |
+
+_The same session without and with Cards._
+
+![The session with Cards in dark](docs/images/look-split-dark.png)
+
+_Cards in dark._
+
+| Light | Dark |
+| --- | --- |
+| ![Settings with Cards, light](docs/images/look-settings-light.png) | ![Settings with Cards, dark](docs/images/look-settings-dark.png) |
+
+_Settings is one card beside the sidebar._
+
 The look is `directions/cards.css`; its spacing is set by the variables at the top (`--cards-space-1` to `-4` and
 what uses them). After an edit, press **Apply** on Pi's Plugins page.
 To get Pi's own look back, turn off **Cards look** on the Plugins page. It sets no fonts.

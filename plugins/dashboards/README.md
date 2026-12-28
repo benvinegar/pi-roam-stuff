@@ -3,6 +3,18 @@
 Dashboards in the sidebar of [Pi Roam](https://pi.dev). A dashboard shows one artifact large, a widget, a document or a
 board, with a panel of tabs beside it: the chat with the agent that makes and changes it, terminals, files and more.
 
+![A dashboard with numbers, a chart and two lists, and a chat beside it](docs/images/dashboards-listening-light.png)
+
+_A dashboard beside the chat with the agent that made it._
+
+![Another dashboard in dark, with a document open beside it](docs/images/dashboards-support-dark.png)
+
+_Documents, files and terminals open as tabs beside the chat._
+
+<img src="docs/images/dashboards-sidebar.png" alt="Dashboards listed above Projects in the sidebar" width="295">
+
+_Dashboards have their own section in the sidebar._
+
 ## What it adds
 
 - **Dashboards in the sidebar.** A section above your projects and sessions, by name. **+** makes one and opens it. A
