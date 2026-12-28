@@ -17,8 +17,4 @@ Colours and corners are Pi's design tokens. The rules on `data-*` markers rely o
 
 ## Develop
 
-```sh
-npm install --ignore-scripts
-npm run format
-npm run check
-```
+See the [repository's README](../../README.md#develop).

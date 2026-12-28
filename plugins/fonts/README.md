@@ -7,8 +7,4 @@ To get Pi's own fonts back, turn off **System fonts** on the Plugins page.
 
 ## Develop
 
-```sh
-npm install --ignore-scripts
-npm run format
-npm run check
-```
+See the [repository's README](../../README.md#develop).

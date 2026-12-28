@@ -17,8 +17,9 @@
 	},
 	"scripts": {
 		"format": "biome check --write .",
-		"check": "npm run check --workspaces --if-present",
-		"test": "npm test --workspaces --if-present"
+		"check": "tsc -p . && biome check --error-on-warnings . && npm run check --workspaces",
+		"test": "npm run test:repo && npm test --workspaces --if-present",
+		"test:repo": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"test/*.test.ts\""
 	},
 	"devDependencies": {
 		"@earendil-works/pi-roam": "1.12.0",
