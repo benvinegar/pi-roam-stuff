@@ -1,7 +1,7 @@
 // Which threads have something the person hasn't seen: each thread's last activity as it was when they last had it open,
 // kept per session on this device.
 
-import { type EpochMs, int, map, type SessionId } from "@earendil-works/pi-roam/v1";
+import { type EpochMs, int, map, type SessionId, type ThingId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { usePageSlot } from "@earendil-works/pi-roam/v1/web";
 import { useCallback, useEffect } from "react";
@@ -43,4 +43,14 @@ export function useSee(session: SessionId, conversation: ConversationKey, at: Ep
 export function useSeenItems(session: SessionId): readonly [Seen, (item: string, at: EpochMs) => void] {
 	const [seen, setSeen] = usePageSlot(SeenItems, session);
 	return [seen, (item, at) => setSeen({ ...seen, [item]: at })];
+}
+
+/** Marks an artifact seen while a custom view shows it: as it was when the view opened, and when it closed. */
+export function useSeeShown(session: SessionId, thing: ThingId): void {
+	const [, setSeen] = usePageSlot(SeenItems, session);
+	useEffect(() => {
+		const see = () => setSeen((before) => ({ ...before, [thing]: Date.now() }));
+		see();
+		return see;
+	}, [setSeen, thing]);
 }

@@ -3,7 +3,7 @@
 
 import type { Context } from "@earendil-works/pi-roam/v1";
 import { ImageIcon, useAction } from "@earendil-works/pi-roam/v1/web";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import styles from "../shared/projects.module.css";
 
 const PICTURES = /\.(png|jpe?g|gif|webp|avif|bmp)$/i;
@@ -30,10 +30,13 @@ export function Thumbnail({
 	url,
 	version,
 	large = false,
+	onFailed,
 }: {
 	readonly url: (ctx: Context) => Promise<string>;
 	readonly version: string;
 	readonly large?: boolean;
+	/** Told why `url` answered nothing, unless a newer version is asked for by then. */
+	readonly onFailed?: (why: unknown) => void;
 }) {
 	const { width, height } = large ? LARGE : SMALL;
 	const box = useRef<HTMLSpanElement>(null);
@@ -41,6 +44,7 @@ export function Thumbnail({
 	const [seen, setSeen] = useState(false);
 	const [drawn, setDrawn] = useState(false);
 	const { overlap } = useAction();
+	const failed = useEffectEvent((why: unknown) => onFailed?.(why));
 	useEffect(() => {
 		if (box.current === null) return;
 		const observer = new IntersectionObserver((entries) => {
@@ -54,7 +58,11 @@ export function Thumbnail({
 		if (!seen) return;
 		const ended = new AbortController();
 		void overlap(async (ctx) => {
-			const answer = await fetch(await url(ctx), { signal: ended.signal });
+			const from = await url(ctx).catch((why: unknown) => {
+				if (!ended.signal.aborted) failed(why);
+				throw why;
+			});
+			const answer = await fetch(from, { signal: ended.signal });
 			if (!answer.ok) return;
 			const picture = await createImageBitmap(await answer.blob());
 			const target = canvas.current?.getContext("2d");

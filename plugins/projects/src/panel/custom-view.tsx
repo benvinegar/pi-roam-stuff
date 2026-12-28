@@ -23,6 +23,7 @@ import type { View, ViewArtifact } from "../../contract.ts";
 import { messages } from "../../messages.ts";
 import { useAskPi } from "../chat/ask-pi.tsx";
 import styles from "../shared/projects.module.css";
+import { useSeeShown } from "./seen.ts";
 import { useArtifacts } from "./use-artifacts.ts";
 
 /** An artifact as the reader has it in the session: its row, or why there is none. */
@@ -78,6 +79,7 @@ export function CustomView({
 /** The artifact's own view. Where the reader is in it (its piece) is kept while the tab shows. */
 function Shown({ session, thing }: { readonly session: SessionId; readonly thing: ThingId }) {
 	const [piece, setPiece] = useState<readonly string[]>([]);
+	useSeeShown(session, thing);
 	return (
 		<div className={styles.customView} data-projects-view="shown">
 			<HostedView onPiece={setPiece} piece={piece} target={{ kind: "thing", workspace: session, thing }} />

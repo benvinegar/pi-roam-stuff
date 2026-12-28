@@ -24,7 +24,7 @@ _The line above the composer names the threads at work._
 
 - **Projects in the sidebar.** A section above your sessions, the newest activity first. An amber dot means a question
   is waiting for you. **+** makes a project with a name and a folder. A row's ⋯ has **Remove from Projects**, which
-  only takes it off this list.
+  only takes it off this list; **Add to Projects**, in the same menu below, puts it back.
 - **The Project panel**, beside the orchestrator's conversation. It opens by itself the first time you see a project on
   a device; later it is in the **+** menu after the tabs. It lists:
   - **Artifacts**: the documents, widgets and boards made in the session, as small previews.

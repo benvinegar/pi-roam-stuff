@@ -12,12 +12,14 @@ import {
 	useMessages,
 } from "@earendil-works/pi-roam/v1/web";
 import { SessionMark, TimeAgo, useFailureWords } from "@earendil-works/pi-roam/v1/web/sessions";
+import { useState } from "react";
 import type { ProjectFile } from "../../contract.ts";
 import { messages } from "../../messages.ts";
 import { fileKey, fileName } from "../shared/items.ts";
 import { PullMark, StandMark } from "../shared/marks.tsx";
 import styles from "../shared/projects.module.css";
 import { type PullGroup, pullGroups, type Thread, type ThreadPull } from "../shared/threads.ts";
+import { NoSuchFile } from "./machine-files.tsx";
 import { isPicture, Thumbnail } from "./thumbnail.tsx";
 
 /** How many of a thread's pictures and other files its row shows: all of them are in Context. */
@@ -106,22 +108,57 @@ export function ThreadRow({
 					{pictures.length > 0 ? (
 						<div className={styles.output}>
 							{pictures.map((file) => (
-								<button
-									aria-label={t("openFile", fileName(file.path))}
-									className={styles.preview}
+								<Picture
+									file={file}
 									key={fileKey(file)}
-									onClick={() => onFile?.(file)}
-									title={fileName(file.path)}
-									type="button"
-								>
-									<Thumbnail large url={(ctx) => url(file, ctx)} version={`${fileKey(file)}:${thread.at}`} />
-								</button>
+									onOpen={() => onFile?.(file)}
+									url={(ctx) => url(file, ctx)}
+									version={`${fileKey(file)}:${thread.at}`}
+								/>
 							))}
 						</div>
 					) : null}
 				</div>
 			) : null}
 		</div>
+	);
+}
+
+/** A picture the thread made; one its machine doesn't have is named as missing, as in Context. */
+function Picture({
+	file,
+	version,
+	url,
+	onOpen,
+}: {
+	readonly file: ProjectFile;
+	readonly version: string;
+	readonly url: (ctx: Context) => Promise<string>;
+	readonly onOpen: () => void;
+}) {
+	const { t } = useMessages(messages);
+	// Of which version it was missing: a thread that ran since may have made it.
+	const [missing, setMissing] = useState<string>();
+	const name = fileName(file.path);
+	if (missing === version)
+		return (
+			<span className={styles.outputMissing} data-projects-missing="" title={file.path}>
+				<DescriptionIcon />
+				<span className={styles.artifactName}>{name}</span>
+				<span className={styles.hint}>{t("missing")}</span>
+			</span>
+		);
+	return (
+		<button aria-label={t("openFile", name)} className={styles.preview} onClick={onOpen} title={name} type="button">
+			<Thumbnail
+				large
+				onFailed={(why) => {
+					if (why instanceof NoSuchFile) setMissing(version);
+				}}
+				url={url}
+				version={version}
+			/>
+		</button>
 	);
 }
 

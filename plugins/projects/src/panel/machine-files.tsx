@@ -74,10 +74,16 @@ function Holder({
 	return null;
 }
 
-/** Where a picture's bytes are; rejects while its machine isn't held, and for one too big for a thumbnail. */
+/** What `pictureUrl` rejects with for a picture its machine doesn't have. */
+export class NoSuchFile extends Error {}
+
+/** Where a picture's bytes are; rejects while its machine isn't held, for one it doesn't have and for one too big. */
 export async function pictureUrl(held: FilesByMachine, { machine, path }: ProjectFile, ctx: Context): Promise<string> {
 	const files = held.get(machine);
 	if (files === undefined) throw new Error("projects: this machine's files can't be read now");
-	if ((await files.info(path, ctx)).size > MAX_BYTES) throw new Error("projects: too big for a thumbnail");
+	const info = await files.info(path, ctx).catch(() => {
+		throw new NoSuchFile(`projects: ${path} isn't there`);
+	});
+	if (info.size > MAX_BYTES) throw new Error("projects: too big for a thumbnail");
 	return files.url(path, ctx);
 }

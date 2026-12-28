@@ -381,6 +381,23 @@ it("runs a project from its first message to a resolved thread", async () => {
 	await browser.click("[data-test-remove]");
 	await browser.wait("document.querySelector('[data-projects-row]') === null");
 	await browser.wait("document.querySelector('[data-coding-places] [data-coding-item]').checkVisibility()");
+	// Its menu there puts it back, with what it held.
+	await browser.click("[data-coding-places] [data-coding-item] [data-coding-more]");
+	await browser.settled('[role="menu"]');
+	await shot("7b-add-to-projects");
+	await browser.evaluate(
+		"[...document.querySelectorAll('[role=\"menuitem\"]')].find((e) => e.textContent.includes('Add to Projects')).setAttribute('data-test-add', '')",
+	);
+	await browser.click("[data-test-add]");
+	await browser.settled("[data-projects-row]");
+	await browser.wait("!document.querySelector('[data-coding-places] [data-coding-item]').checkVisibility()");
+	await browser.settled('[data-projects-group="resolved"]');
+	await toContext();
+	await browser.wait(
+		"document.querySelector('[data-projects-text=\"instructions\"]').value === 'Ship inline comments'",
+	);
+	await browser.wait(`${memory}.value.includes('24 fps')`);
+	await shot("7c-back-in-projects");
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
 });
@@ -446,6 +463,10 @@ it("refuses a thread on a machine the person didn't tick", async () => {
 	await shot("8-machines");
 	await browser.click('[data-projects-place="workshop"] label');
 	await browser.wait("document.querySelector('[data-projects-place=\"workshop\"]') === null");
+	await browser.wait(
+		`document.querySelector('${here} [data-projects-last]')?.textContent.includes('at least one machine')`,
+	);
+	await shot("8b-last-machine");
 	await browser.wait(`document.querySelector('${here} [role="checkbox"]').getAttribute('aria-disabled') === 'true'`);
 	// The tab has an address of its own, and the machines are in it alone: the gear keeps the other settings.
 	await browser.reload();
@@ -525,4 +546,77 @@ await tools.benv__projects__project__remember({ line: went.join(", ") });`,
 	);
 	assert.equal(memory.replace(/^- /, ""), "started, started, refused, refused, refused, refused, refused");
 	assert.deepEqual(browser.errors, []);
+});
+
+it("tells a newcomer apart what is new, missing and Pi's own", async () => {
+	const { server, browser } = page;
+	const pi = await server.host.root(
+		async (ctx) => (await ctx.get(Workspace, { workspace: PI_WORKSPACE })).info.value.workspace,
+		context,
+	);
+	// The orchestrator and its thread take the same script: only the first may start a thread, and makes the document.
+	await testModelProvider(
+		server,
+		{
+			workspace: pi,
+			by: page.as,
+			script: [
+				callAnswer("codemode", {
+					code: `const project = (name, args) => tools["benv__projects__project__" + name](args);
+let main = true;
+try { await tools.pi__subagents__tools__spawn({ name: "Draw the header", task: "Go." }); } catch { main = false; }
+if (!main) { await project("add_files", { paths: ["/nowhere/header.png"] }); await project("note", { line: "The header is drawn", status: "ready" }); return; }
+const { document } = await tools.pi__markdown_documents__document__make({ name: "Launch plan", markdown: "# Launch" });
+await project("show_artifact", { artifact: document });`,
+				}),
+				"Done.",
+			],
+		},
+		context,
+	);
+	await page.open(`/w/${pi}?app=pi.coding.app`);
+	await browser.settled("[data-projects-new]");
+	await browser.click("[data-projects-new]");
+	await browser.settled('input[aria-label="Project name"]');
+	await browser.type('input[aria-label="Project name"]', "Launch");
+	await browser.click('[data-sheet-frame] button[type="submit"]');
+	await browser.settled("[data-projects-panel]");
+	await browser.type('[data-coding-session] [contenteditable="true"]', "Go.");
+	await browser.enter();
+	// A picture that isn't there is named, not an empty box.
+	await browser.wait("document.querySelector('[data-projects-missing]')?.textContent === 'header.pngNot found'");
+	assert.equal(
+		await browser.evaluate("document.querySelector('[data-projects-outputs] [data-projects-thumbnail]')"),
+		null,
+	);
+	// Seen in a custom view, an artifact is no longer new.
+	const artifact = "document.querySelector('[data-projects-artifact]')";
+	await browser.wait(`${artifact}?.textContent.includes('New')`);
+	await browser.evaluate("new Promise((done) => setTimeout(done, 1200))");
+	await shot("10-new-and-missing");
+	// Its tab is cut off at the panel's edge, where the browser's own press misses it.
+	await browser.evaluate("document.querySelector('[data-projects-tab=\"view\"]').click()");
+	await browser.settled('[data-projects-view="shown"]');
+	await browser.click('[data-projects-tab="threads"]');
+	await browser.wait(`${artifact} !== null && !${artifact}.textContent.includes('New')`);
+	await browser.evaluate("new Promise((done) => setTimeout(done, 1200))");
+	await shot("11-seen-in-a-view");
+	// Settings' New here: ours by a name of its own, and none made where no session is.
+	await page.open(`/w/${pi}/-/~settings?app=pi.coding.app`);
+	const press = async (text: string) => {
+		const found = `[...document.querySelectorAll('button, a')].findLast((e) => e.checkVisibility() && e.textContent.trim().startsWith(${JSON.stringify(text)}))`;
+		await browser.wait(`${found} !== undefined`);
+		await browser.evaluate(`${found}.click()`);
+	};
+	await press("New here");
+	await browser.wait("document.querySelector('[data-sheet-frame]')?.textContent.includes('Project with threads')");
+	await browser.evaluate("new Promise((done) => setTimeout(done, 600))");
+	await shot("12-new-here");
+	await press("Project with threads");
+	await browser.wait(
+		"document.querySelector('[data-sheet-frame]')?.textContent.includes('A project lives in a session')",
+	);
+	await shot("13-made-in-a-session");
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
 });

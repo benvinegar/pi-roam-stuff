@@ -626,6 +626,30 @@
 	color: var(--semantic-color-icon-secondary);
 }
 
+.outputMissing {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3125rem;
+	max-inline-size: 100%;
+	min-block-size: 1.5rem;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.outputMissing > * {
+	flex: none;
+}
+
+.outputMissing > .artifactName {
+	flex: 0 1 auto;
+}
+
+.outputMissing svg {
+	inline-size: 0.875rem;
+	block-size: 0.875rem;
+	color: var(--semantic-color-icon-secondary);
+}
+
 .ready.ready {
 	color: var(--semantic-color-text-positive);
 }

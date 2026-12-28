@@ -9,6 +9,11 @@
 - A line above the composer names the threads that work now, on a chip of its own that the conversation scrolls under.
 - Threads can give their steps and tick them off, with the note they write already.
 - A thread starts on a ticked machine given by its name too, not only by its id.
+- **Add to Projects**, in the ⋯ of a project you removed from the list, puts it back with everything in it.
+- Pi's **New** lists call it Project with threads, apart from Pi's own Project, and make one only in a session.
+- An artifact is no longer New once a custom view showed it.
+- A thread's picture that isn't there says so by its name, in place of an empty box.
+- The only ticked machine says why it can't be unticked: threads need at least one.
 
 ## [0.7.0]
 

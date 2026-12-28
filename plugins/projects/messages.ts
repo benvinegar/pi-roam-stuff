@@ -4,7 +4,8 @@ import { projectsPlugin } from "./plugin.ts";
 
 export const messages = projectsPlugin.messages({
 	en: {
-		kindTitle: "Project",
+		kindTitle: "Project with threads",
+		makeElsewhere: "A project lives in a session. Press + next to Projects in the sidebar to make one.",
 		tickRead: "Read",
 		tickNote: "Update notes and add files",
 		tickEdit: "Change instructions, files and pins",
@@ -16,6 +17,7 @@ export const messages = projectsPlugin.messages({
 		more: "Show more",
 		needsYou: "Needs you",
 		removeFromProjects: "Remove from Projects",
+		addToProjects: "Add to Projects",
 		projectPane: "Project",
 		threads: "Threads",
 		context: "Context",
@@ -98,6 +100,7 @@ export const messages = projectsPlugin.messages({
 		placesHint: "Threads start only on the machines ticked here.",
 		addMachine: "Add a machine",
 		placeOffline: "Offline",
+		placeLast: "Threads need at least one machine",
 		placeGone: "Removed from Pi",
 		placeFolder: (folder: string) => `Threads start in ${folder}`,
 		placeVms: "Run builds and tests in Boxery VMs",

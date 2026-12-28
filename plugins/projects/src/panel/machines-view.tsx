@@ -167,6 +167,12 @@ function MachineLine({
 					}}
 				/>
 				{offline ? <Text className={styles.hint}>{t("placeOffline")}</Text> : null}
+				{/* Why it can't be unticked: threads need somewhere to run. */}
+				{last && onChange !== undefined ? (
+					<Text className={styles.hint} data-projects-last="">
+						{t("placeLast")}
+					</Text>
+				) : null}
 			</div>
 			{place === undefined ? null : (
 				<div className={styles.placeMore}>
