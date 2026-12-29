@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "benv.look",
-	"version": "0.2.2",
+	"version": "0.3.0",
 	"title": "Cards look",
 	"description": "Shows Pi's panes as rounded sheets on a tinted background, with pill tabs and soft shadows."
 }

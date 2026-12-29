@@ -49,8 +49,32 @@ html:root:root {
 		light-dark(oklch(30% 0.03 260 / 0.26), rgb(0 0 0 / 0.65));
 }
 
+/* Softer than Pi's own colours, and than the ones above. Who asks the device for more contrast gets those. The figures
+ * are in test/contrast.test.ts. */
 @media not (prefers-contrast: more) {
 	html:root:root {
+		--semantic-color-text-primary: light-dark(oklch(31% 0.012 262), oklch(86% 0.006 255));
+		--semantic-color-text-secondary: light-dark(oklch(49% 0.014 262), oklch(68% 0.011 260));
+		--semantic-color-text-link: light-dark(oklch(46% 0.085 235), oklch(74% 0.07 232));
+		--semantic-color-text-information: var(--semantic-color-text-link);
+
+		/* Waiting, ready, failed: apart in lightness too, for people who don't tell red from green. */
+		--semantic-color-text-warning: light-dark(oklch(54.5% 0.108 75), oklch(82% 0.115 85));
+		--semantic-color-text-positive: light-dark(oklch(47% 0.08 172), oklch(74.5% 0.095 174));
+		--semantic-color-text-negative: light-dark(oklch(41% 0.155 27), oklch(68.5% 0.135 28));
+
+		/* Code: three quiet colours, the rest is text. Comments and signs keep Pi's grey, which a diff's green needs. */
+		--semantic-color-text-code: var(--semantic-color-text-primary);
+		--semantic-color-text-code-function: var(--semantic-color-text-primary);
+		--semantic-color-text-code-variable: var(--semantic-color-text-primary);
+		--semantic-color-text-code-keyword: var(--semantic-color-text-link);
+		--semantic-color-text-code-string: light-dark(oklch(46% 0.07 165), oklch(76% 0.055 165));
+		--semantic-color-text-code-number: light-dark(oklch(48% 0.085 65), oklch(77% 0.06 75));
+		--semantic-color-text-code-type: var(--semantic-color-text-code-number);
+
+		--semantic-color-background-fill-secondary: light-dark(oklch(95.4% 0.007 262), oklch(27.8% 0.014 262));
+		--semantic-color-background-fill-secondary-hover: light-dark(oklch(94% 0.008 262), oklch(30.3% 0.014 262));
+		--semantic-color-border-primary: light-dark(oklch(59% 0.012 262), oklch(59% 0.011 260));
 		--semantic-color-border-secondary: light-dark(oklch(30% 0.03 260 / 0.1), oklch(97.31% 0 0 / 0.1));
 		--semantic-color-border-edge: light-dark(oklch(30% 0.03 260 / 0.2), oklch(97.31% 0 0 / 0.2));
 	}
@@ -271,6 +295,35 @@ html [data-composer-field] {
 
 html :is([data-code-snippet], [data-transcript-user]) {
 	--semantic-dimension-radius-small: var(--semantic-dimension-radius-medium);
+}
+
+@media not (prefers-contrast: more) {
+	/* Your own messages have a tint; code and an agent's messages don't. */
+	html [data-transcript-user="own"] {
+		--semantic-color-background-fill-secondary: light-dark(oklch(94% 0.018 245), oklch(29% 0.022 250));
+	}
+
+	/* Small text a step stronger where it stands on more than a card: in a message, on a marked row, and in light on
+	 * the desk. Pi's times are fainter than its other small text, and would fall under 4.5:1. */
+	html
+	:is(
+		[data-transcript-user="own"],
+		[data-transcript-scroller] button[aria-expanded="true"],
+		[data-coding-inbox-item]:has([aria-current="true"]),
+		[data-current],
+		:is([role="menu"], :has(> [role="listbox"])):is([data-open], [data-closed])
+	) {
+		--semantic-color-text-secondary: light-dark(oklch(45% 0.014 262), oklch(73% 0.011 260));
+	}
+
+	/* An open run's line takes its colour from round it. */
+	html [data-transcript-scroller] button[aria-expanded="true"] {
+		color: var(--semantic-color-text-secondary);
+	}
+
+	html [data-coding-sidebar] {
+		--semantic-color-text-secondary: light-dark(oklch(45% 0.014 262), oklch(68% 0.011 260));
+	}
 }
 
 /* On the home page's desk, small tiles are paper too. */

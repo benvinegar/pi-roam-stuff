@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0]
+
+- Softer colours, light and dark: text and small text are less stark, your own messages have a blue tint, and code uses
+  three quiet colours.
+- Waiting, ready and failed are easier to tell apart, also for people who don't tell red from green.
+- If your device asks for more contrast, you keep the stronger colours from before.
+
 ## [0.2.2]
 
 - Settings and Inbox no longer have a line above their card that ran past its round corners.

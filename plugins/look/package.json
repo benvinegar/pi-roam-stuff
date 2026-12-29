@@ -1,6 +1,6 @@
 {
 	"name": "@benvinegar/pi-roam-look",
-	"version": "0.2.2",
+	"version": "0.3.0",
 	"description": "Shows Pi's panes as rounded sheets on a tinted background, with pill tabs and soft shadows.",
 	"keywords": [
 		"pi-roam-plugin"
@@ -14,7 +14,8 @@
 		"@earendil-works/pi-roam": "^1.12.0"
 	},
 	"scripts": {
-		"check": "tsc -p . && biome check --error-on-warnings . && pi-roam plugin check ."
+		"check": "tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
+		"test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.ts\""
 	},
 	"repository": {
 		"type": "git",
