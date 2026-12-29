@@ -8,16 +8,24 @@ import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context, PI_WORKSPACE, Workspace } from "@earendil-works/pi-roam/v1";
 import { DESKTOP, type OpenedPage, openPage, owner } from "@earendil-works/pi-roam/v1/testing";
-import { knownConflicts } from "../plugins/projects/test/card-conflicts.ts";
+import { knownConflicts } from "../plugins/dashboards/test/card-conflicts.ts";
 
 const PLUGINS = fileURLToPath(new URL("../plugins", import.meta.url));
+/** A checkout of github.com/benvinegar/pi-roam-projects, to load that plugin with them. */
+const PROJECTS = process.env.PROJECTS_FOLDER || undefined;
 let copies: string;
 let page: OpenedPage | undefined;
 
-// Copies, for the reason in `plugins/projects/test/plugin-copy.ts`.
+// Copies, for the reason in `plugins/dashboards/test/plugin-copy.ts`.
+const copied = (from: string, to: string) =>
+	cp(from, to, {
+		recursive: true,
+		filter: (path) => path === from || !["node_modules", "test", ".git"].includes(basename(path)),
+	});
 beforeEach(async () => {
 	copies = await realpath(await mkdtemp(join(tmpdir(), "pi-roam-stuff-")));
-	await cp(PLUGINS, copies, { recursive: true, filter: (path) => !["node_modules", "test"].includes(basename(path)) });
+	await copied(PLUGINS, copies);
+	if (PROJECTS !== undefined) await copied(PROJECTS, join(copies, "projects"));
 });
 afterEach(async () => {
 	try {
@@ -42,7 +50,7 @@ for (const colorScheme of ["light", "dark"] as const)
 			context,
 		);
 		const { browser, server } = page;
-		await knownConflicts(browser);
+		if (PROJECTS !== undefined) await knownConflicts(browser);
 		const root = (name: string) =>
 			browser.evaluate(`getComputedStyle(document.documentElement).getPropertyValue("${name}").trim()`);
 
@@ -53,7 +61,7 @@ for (const colorScheme of ["light", "dark"] as const)
 		);
 		await page.open(`/w/${pi}?app=pi.coding.app`);
 		await browser.settled("[data-dashboards-new]:not(:disabled)");
-		await browser.settled("[data-projects-new]:not(:disabled)");
+		if (PROJECTS !== undefined) await browser.settled("[data-projects-new]:not(:disabled)");
 		assert.match(String(await root("--semantic-font-family-ui")), /^-apple-system,/);
 		assert.match(String(await root("--semantic-font-family-code")), /^ui-monospace,/);
 		assert.notEqual(await root("--cards-space-1"), "", "the Cards look is not on the page");

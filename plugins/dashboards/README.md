@@ -61,4 +61,5 @@ plugin's, in `panel.tsx` and `panel-rules.ts`:
 ## Develop
 
 See the [repository's README](../../README.md#develop). `DASHBOARDS_SHOTS=<folder> npm test` keeps a screenshot of each
-step of the end-to-end test. `DASHBOARDS_BESIDE=<folder>` loads another plugin with it, such as a copy of Projects.
+step of the end-to-end test. `DASHBOARDS_BESIDE=<folder>` loads another plugin with it, such as a copy of
+[Projects](https://github.com/benvinegar/pi-roam-projects) without its `node_modules`.

@@ -7,7 +7,7 @@ Plugins for [Pi Roam](https://pi.dev).
 | [Dashboards](plugins/dashboards) | Dashboards in the sidebar: one artifact large, with the agent that makes and changes it beside it |
 | [Cards look](plugins/look) | Panes as rounded sheets on a tinted background, with pill tabs and soft shadows |
 | [System fonts](plugins/fonts) | Pi's pages in the Mac's own fonts: the system font, and SF Mono for code |
-| [Projects](plugins/projects) | Projects with an orchestrator that splits work into threads, listed in a panel beside the chat |
+| [Projects](https://github.com/benvinegar/pi-roam-projects) | Projects with an orchestrator that splits work into threads, listed in a panel beside the chat. In its own repository, installed separately |
 
 ## Install
 
@@ -17,8 +17,14 @@ On Pi's Plugins page choose **Add plugin** and enter:
 git:github.com/benvinegar/pi-roam-stuff
 ```
 
-This installs every plugin here. You can switch each one off on the same page. Pi installs a repository whole, so to have
-only one plugin, turn the others off.
+This installs every plugin in `plugins/`. You can switch each one off on the same page. Pi installs a repository whole, so
+to have only one plugin, turn the others off.
+
+[Projects](https://github.com/benvinegar/pi-roam-projects) has its own repository. Add it the same way:
+
+```text
+git:github.com/benvinegar/pi-roam-projects
+```
 
 ## Develop
 
@@ -34,8 +40,10 @@ npm test
 `npm run check` and `npm test` cover the whole repository: `test/` at the root checks that every plugin is set up alike
 and loads all of them together in one Pi, then each plugin's own checks and tests run.
 
-- One plugin only: `npm run check -w plugins/projects`, `npm test -w plugins/projects`.
+- One plugin only: `npm run check -w plugins/dashboards`, `npm test -w plugins/dashboards`.
 - The root's tests only: `npm run test:repo`. A plugin that is just a stylesheet has no others.
+- With Projects beside them: `PROJECTS_FOLDER=<checkout of pi-roam-projects> npm run test:repo`. Worth it after a change to
+  Dashboards or Cards look, which are drawn next to it.
 
 To try changes in your own Pi, add this folder as a plugin source and press **Apply** after each edit.
 

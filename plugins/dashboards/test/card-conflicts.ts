@@ -1,6 +1,7 @@
-// A copy of the projects plugin's `test/card-conflicts.ts`, for runs with that plugin loaded (`DASHBOARDS_BESIDE`): it
-// gives two of Pi's subagent tools and code mode's cards of its own, which Pi logs as an error in the browser's console
-// on every page. The tests take those three lines for what they are, and no other.
+// A copy of the Projects plugin's `test/card-conflicts.ts` (github.com/benvinegar/pi-roam-projects), for runs with that
+// plugin loaded (`DASHBOARDS_BESIDE`, or `PROJECTS_FOLDER` for the root's test): it gives two of Pi's subagent tools and
+// code mode's cards of its own, which Pi logs as an error in the browser's console on every page. The tests take those
+// three lines for what they are, and no other.
 import type { OpenedPage } from "@earendil-works/pi-roam/v1/testing";
 
 const TOOLS = ["pi__subagents__tools__spawn", "pi__subagents__tools__send", "codemode"];
